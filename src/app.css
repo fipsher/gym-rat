@@ -41,6 +41,7 @@ p { margin: 4px 0; }
 
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stack { display: grid; gap: 8px; }
+button:disabled { opacity: .5; }
 .choice { background: #fff; border: 2px solid var(--line); border-radius: 13px; padding: 11px 12px; min-height: 48px; font-weight: 600; overflow-wrap: anywhere; }
 .choice[aria-pressed='true'] { border-color: var(--green); background: var(--soft); }
 .choice small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 2px; }

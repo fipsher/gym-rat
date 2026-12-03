@@ -5,6 +5,7 @@ import { useData } from '../store'
 import { Choice, Heading, RestoreBackup, useSaveBackup, useToday } from './common'
 import { Food } from './Food'
 import { bodyErrors, BodyFields, ExperienceFields, goalErrors, GoalFields, toForm, toProfile } from './ProfileFields'
+import { Refresh } from './Update'
 
 type Part = 'goals' | 'body' | 'pain'
 type Page = Part | 'swapped' | 'food' | 'credits'
@@ -42,6 +43,7 @@ export function Me() {
       <button type="button" className="main" onClick={() => void saveBackup()}>{t.me.saveBackup}</button>
       <RestoreBackup label={t.me.restore} onRestore={d => { update(() => d); setMessage(t.me.restored) }} />
     </div>
+    <Refresh />
     <p className="muted">{t.me.notMedical}</p>
     <div className="box">
       <h2>{t.me.reset}</h2>
