@@ -1,0 +1,41 @@
+[
+  {
+    "id": null,
+    "userProfilePK": null,
+    "calendarDate": null,
+    "sleepTimeSeconds": null,
+    "napTimeSeconds": null,
+    "sleepWindowConfirmed": null,
+    "sleepWindowConfirmationType": null,
+    "sleepStartTimestampGMT": null,
+    "sleepEndTimestampGMT": null,
+    "sleepStartTimestampLocal": null,
+    "sleepEndTimestampLocal": null,
+    "autoSleepStartTimestampGMT": null,
+    "autoSleepEndTimestampGMT": null,
+    "sleepQualityTypePK": null,
+    "sleepResultTypePK": null,
+    "unmeasurableSleepSeconds": null,
+    "deepSleepSeconds": null,
+    "lightSleepSeconds": null,
+    "remSleepSeconds": null,
+    "awakeSleepSeconds": null,
+    "deviceRemCapable": true,
+    "retro": true,
+    "sleepNeed": {
+      "userProfilePk": 1,
+      "calendarDate": "2026-01-01",
+      "deviceId": 1,
+      "timestampGmt": "x",
+      "baseline": 1,
+      "actual": 1,
+      "feedback": "x",
+      "trainingFeedback": "x",
+      "sleepHistoryAdjustment": "x",
+      "hrvAdjustment": "x",
+      "napAdjustment": "x",
+      "displayedForTheDay": true,
+      "preferredActivityTracker": true
+    }
+  }
+]
