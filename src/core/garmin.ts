@@ -103,3 +103,17 @@ export function pickRecording(list: GarminActivity[], date: string, used: number
   const strong = mine.filter(a => a.strength)
   return strong.length === 1 ? { auto: strong[0] } : mine.length ? { choose: mine } : { none: true }
 }
+
+/** Spec 5.7: under 6 h of sleep, under 40 Body Battery; HRV below the usual range. */
+export const POOR = { sleepMin: 360, battery: 40 }
+export type Poor = 'sleep' | 'hrv' | 'battery'
+
+/** null unless all four numbers are there; else the poor measures (2 or more mean poor recovery, fewer give []). */
+export function poorRecovery(day: GarminDay | undefined): Poor[] | null {
+  if (day?.sleepMin === undefined || day.hrv === undefined || day.hrvLow === undefined || day.battery === undefined) return null
+  const poor: Poor[] = []
+  if (day.sleepMin < POOR.sleepMin) poor.push('sleep')
+  if (day.hrv < day.hrvLow) poor.push('hrv')
+  if (day.battery < POOR.battery) poor.push('battery')
+  return poor.length >= 2 ? poor : []
+}

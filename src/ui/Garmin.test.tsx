@@ -251,3 +251,84 @@ test('Get Garmin training in Ukrainian', async () => {
   await user.click(screen.getByRole('button', { name: 'Взяти тренування з Garmin' }))
   expect(await screen.findByText('Тренування з Garmin додано: 58 хв, 118 уд/хв, 320 ккал')).toBeTruthy()
 })
+
+// Task 9: the easier-workout offer
+const POOR_DAY = { sleepMin: 300, hrv: 40, hrvLow: 46, hrvHigh: 60, battery: 30 }
+const offer = () => screen.queryByRole('button', { name: 'Make it easier' })
+const sets = (n: number) => screen.queryAllByText(new RegExp(`^${n} ×`)).length
+async function today(data = climberData()) {
+  const { user } = openApp(data)
+  return user
+}
+
+test('offer: shown on a poor day with the reasons in order, and only then', async () => {
+  garmin(); connected({ '2026-12-03': POOR_DAY })
+  await today()
+  expect(screen.getByText('Short sleep, low HRV and low Body Battery. Take it easier today: one set fewer, same weights.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Keep as planned' })).toBeTruthy()
+  cleanup(); connected({ '2026-12-03': { ...POOR_DAY, hrv: 50 } })
+  await today()
+  expect(screen.getByText(/^Short sleep and low Body Battery\. /)).toBeTruthy()
+  cleanup(); connected({ '2026-12-03': { ...POOR_DAY, hrv: 50, battery: 60 } })
+  await today()
+  expect(offer()).toBeNull()
+})
+
+test('offer: not connected, or Garmin unreachable with no stored day, shows nothing', async () => {
+  garmin()
+  await today()
+  expect(offer()).toBeNull()
+  cleanup()
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+  connected({}, 'good', 0)
+  await today()
+  await new Promise(r => setTimeout(r, 0))
+  expect(offer()).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.body.textContent).not.toMatch(/Could not reach Garmin/)
+})
+
+test('offer: gone after a tick, or after the workout is finished', async () => {
+  garmin(); connected({ '2026-12-03': POOR_DAY })
+  const user = await today()
+  expect(offer()).toBeTruthy()
+  await user.click(screen.getAllByRole('button', { name: /^Mark .* as done$/ })[0])
+  expect(offer()).toBeNull()
+  cleanup()
+  await today(climberData({ sessions: [done] }))
+  expect(offer()).toBeNull()
+})
+
+test('offer: either answer hides it, also after reopening the app', async () => {
+  for (const name of ['Make it easier', 'Keep as planned']) {
+    garmin(); localStorage.clear(); connected({ '2026-12-03': POOR_DAY })
+    localStorage.setItem('gymrat', JSON.stringify(climberData()))
+    const first = openApp()
+    await first.user.click(screen.getByRole('button', { name }))
+    expect(offer()).toBeNull()
+    first.unmount()
+    openApp()
+    expect(offer()).toBeNull()
+    cleanup()
+  }
+})
+
+test('Make it easier cuts a set; Back to planned restores it', async () => {
+  garmin(); connected({ '2026-12-03': POOR_DAY })
+  const user = await today()
+  const before = sets(3)
+  expect(before).toBeGreaterThan(0)
+  await user.click(screen.getByRole('button', { name: 'Make it easier' }))
+  expect(screen.getByText('Easier today')).toBeTruthy()
+  expect(sets(3)).toBeLessThan(before)
+  expect(sets(2)).toBeGreaterThan(0)
+  await user.click(screen.getByRole('button', { name: 'Back to planned' }))
+  expect(sets(3)).toBe(before)
+  expect(screen.queryByText('Easier today')).toBeNull()
+})
+
+test('the offer renders in Ukrainian', async () => {
+  garmin(); connected({ '2026-12-03': POOR_DAY })
+  await today(climberData({ language: 'uk' }))
+  expect(screen.getByText(/^Короткий сон, низький HRV і низький Body Battery\. /)).toBeTruthy()
+})
