@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { addDays } from '../core/dates'
@@ -104,4 +104,56 @@ test('fresh extras are offered after six weeks, between workouts', async () => {
   const { user } = openApp(climberData())
   await press(user, 'Yes, refresh')
   expect(stored().plan).toMatchObject({ extrasSince: '2027-01-20', A: { focus1: 'lateral-raise', legs: 'squat' } })
+})
+
+test('a workout left unfinished can be saved under its own day, then today goes on', async () => {
+  const { user } = openApp(climberData())
+  await press(user, 'Mark Squat as done')
+  cleanup()
+  vi.setSystemTime(new Date(2026, 11, 8, 12))
+  const again = openApp()
+  expect(screen.getByText(/begun on Thursday 3 December/)).toBeTruthy()
+  await press(again.user, 'Save it for that day')
+  expect(stored().sessions).toMatchObject([{ date: D, entries: [{ id: 'squat' }] }])
+  expect(screen.getByRole('heading', { name: 'Workout B' })).toBeTruthy()
+  expect(screen.queryByText(/begun on/)).toBeNull()
+})
+
+test('a workout left unfinished can be dropped, after asking', async () => {
+  const { user } = openApp(climberData())
+  await press(user, 'Mark Squat as done')
+  cleanup()
+  vi.setSystemTime(new Date(2026, 11, 8, 12))
+  const again = openApp()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await press(again.user, 'Start again')
+  expect(screen.getByText(/1 of 6 done/)).toBeTruthy()
+  confirm.mockReturnValue(true)
+  await press(again.user, 'Start again')
+  expect(screen.getByText(/0 of 6 done/)).toBeTruthy()
+  expect(stored().sessions).toEqual([])
+})
+
+test('Undo is still there the next morning, until a workout is begun', async () => {
+  const { user } = openApp(climberData())
+  await press(user, 'Mark Squat as done'); await press(user, 'Finish workout')
+  cleanup()
+  vi.setSystemTime(new Date(2026, 11, 4, 8))
+  const again = openApp()
+  await press(again.user, 'Undo the last finished workout')
+  expect(stored().sessions).toEqual([])
+  await press(again.user, 'Mark Bench press as done')
+  expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull()
+})
+
+test('a weight still being typed is kept when the keyboard stays open', async () => {
+  const { user } = openApp(climberData())
+  for (const leave of ['Done, back to list', '‹ Back to list', 'Calendar']) {
+    await press(user, /^Squat/)
+    const typed = { 'Done, back to list': '60', '‹ Back to list': '62.5', Calendar: '65' }[leave]!
+    await user.clear(screen.getByLabelText('Weight in kg'))
+    await user.type(screen.getByLabelText('Weight in kg'), typed)
+    fireEvent.click(screen.getByRole('button', { name: leave })) // a click that does not move focus
+    expect(stored().draft!.items.legs!.value).toBe(+typed)
+  }
 })

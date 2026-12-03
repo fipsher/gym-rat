@@ -21,6 +21,9 @@ export function useToday(): string {
   return date
 }
 
+/** Saves a number still being typed: tapping a button on an iPhone does not always leave the field. */
+export const leaveField = () => (document.activeElement as HTMLElement | null)?.blur()
+
 /** Page heading. Takes focus when the page opens, so screen readers follow the navigation. */
 export function Heading({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null)
@@ -58,7 +61,7 @@ export async function saveFile(file: File): Promise<boolean> {
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return true } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return false
-      throw e
+      // Refused for another reason, such as a file type the browser will not share: download instead.
     }
   }
   const url = URL.createObjectURL(file)

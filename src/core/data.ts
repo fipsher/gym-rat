@@ -49,7 +49,7 @@ const dataShape = shape({
   days: record(isDate, list(oneOf(...ACTIVITIES))),
   sessions: list(shape({ date: isDate, letter, entries: list(shape({ id: exercise, sets: num, reps: num, value: num, feedback })) })),
   draft: orNull(shape({
-    letter, short: bool, profile, workout,
+    date: isDate, letter, short: bool, profile, workout,
     items: record(oneOf(...SLOTS), shape({ done: bool, value: maybe(num), feedback, swap: maybe(exercise) })),
   })),
   measurements: list(shape({ date: isDate, weightKg: maybe(num), waist: maybe(num), hips: maybe(num), arm: maybe(num) })),

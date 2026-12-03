@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect, test } from 'vitest'
+import { strongClimber } from '../core/fixtures'
 import { seriesFor } from '../core/progress'
 import type { Entry, Session } from '../core/types'
 import { climberData, D, openApp, stored, useCleanApp } from './testing'
@@ -57,4 +58,11 @@ test.each(['', 'abc', '20', '300'])('measurement %j is refused', async typed => 
   await press(user, 'Add for today')
   expect(screen.getByText(/Check the numbers/)).toBeTruthy()
   expect(stored().measurements).toEqual([])
+})
+
+test('deleting a mistyped body weight goes back to the one before', async () => {
+  const { user } = openApp(climberData({ profile: { ...strongClimber, weightKg: 178 }, measurements: [{ date: '2026-11-20', weightKg: 78 }, { date: D, weightKg: 178 }] }))
+  await user.click(screen.getByRole('button', { name: 'Progress' }))
+  await user.click(screen.getByRole('button', { name: /3 December/ }))
+  expect(stored().profile!.weightKg).toBe(78)
 })

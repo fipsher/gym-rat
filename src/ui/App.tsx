@@ -3,7 +3,7 @@ import { emptyData } from '../core/data'
 import { detectLanguage, useT } from '../i18n'
 import { DataProvider, loadData, useData } from '../store'
 import { Calendar } from './Calendar'
-import type { Tab } from './common'
+import { leaveField, type Tab } from './common'
 import { Install, shouldInstallFirst } from './Install'
 import { Me } from './Me'
 import { Progress } from './Progress'
@@ -35,6 +35,6 @@ function Shell() {
     {error}
     {tab === 'today' ? <Today key={taps} /> : tab === 'calendar' ? <Calendar key={taps} /> : tab === 'progress' ? <Progress key={taps} /> : <Me key={taps} />}
     <nav className="tabs">{TABS.map(x =>
-      <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => { setTab(x); setTaps(taps + 1) }}>{t.tabs[x]}</button>)}</nav>
+      <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => { leaveField(); setTab(x); setTaps(taps + 1) }}>{t.tabs[x]}</button>)}</nav>
   </>
 }

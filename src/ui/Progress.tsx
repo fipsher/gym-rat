@@ -3,7 +3,7 @@ import { byId } from '../core/catalogue'
 import { daysBetween } from '../core/dates'
 import { isHelp, parseWeight } from '../core/dose'
 import { seriesFor, type Series } from '../core/progress'
-import type { Measurement } from '../core/types'
+import type { Data, Measurement } from '../core/types'
 import { updateProfile } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -47,6 +47,14 @@ function Line({ series: { id, reps, unit, points } }: { series: Series }) {
 const FIELDS = ['weightKg', 'waist', 'hips', 'arm'] as const
 const EMPTY = { weightKg: '', waist: '', hips: '', arm: '' }
 
+/** Deleting the weight the profile uses goes back to the one measured before it, if any. */
+function remove(d: Data, m: Measurement, date: string): Data {
+  const measurements = d.measurements.filter(x => x.date !== m.date)
+  const before = measurements.findLast(x => x.weightKg)?.weightKg
+  const used = m.weightKg && m.weightKg === d.profile!.weightKg
+  return { ...(used && before ? updateProfile(d, { ...d.profile!, weightKg: before }, date) : d), measurements }
+}
+
 function Measurements() {
   const { t, num, date: format } = useT()
   const { data, update } = useData()
@@ -75,7 +83,7 @@ function Measurements() {
     <button type="button" className="main" onClick={add}>{t.progress.add}</button>
     {data.measurements.length > 0 && <ul className="box rows plain">{data.measurements.toReversed().map(m => <li key={m.date}>
       <span><b>{format(m.date, 'short')}</b><br />{FIELDS.filter(f => m[f]).map(f => `${t.progress[f]}: ${num(m[f]!)} ${unit(f)}`).join(', ')}</span>
-      <button type="button" className="tick" aria-label={t.progress.remove(format(m.date, 'day'))} onClick={() => update(d => ({ ...d, measurements: d.measurements.filter(x => x.date !== m.date) }))}>×</button>
+      <button type="button" className="tick" aria-label={t.progress.remove(format(m.date, 'day'))} onClick={() => update(d => remove(d, m, date))}>×</button>
     </li>)}</ul>}
   </>
 }

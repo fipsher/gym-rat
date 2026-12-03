@@ -4,12 +4,15 @@ import { addDays } from './dates'
 import { shapeGlutes, strongClimber } from './fixtures'
 import { nextLetter, toggleActivity } from './schedule'
 import { buildPlan } from './select'
-import type { Data, Profile, Slot, Target } from './types'
-import {
-  acceptExtras, acceptHarder, declineExtras, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, updateProfile,
-} from './workout'
+import type { Data, DraftItem, Profile, Slot, Target } from './types'
+import * as w from './workout'
+import { acceptExtras, acceptHarder, declineExtras, finish, optionsFor, previewWorkout, todaysWorkout, undoFinish, updateProfile } from './workout'
 
 const D = '2026-12-03'
+const editItem = (d: Data, slot: Slot, patch: Partial<DraftItem>, date = D) => w.editItem(d, slot, patch, date)
+const setShort = (d: Data, short: boolean) => w.setShort(d, short, D)
+const swapToday = (d: Data, slot: Slot, id: string) => w.swapToday(d, slot, id, D)
+const swapForGood = (d: Data, slot: Slot, id: string) => w.swapForGood(d, slot, id, D)
 const fresh = (p: Profile = strongClimber): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, [], D) })
 const at = (value: number, more: Partial<Target> = {}): Target => ({ value, good: 0, hard: 0, sessions: 5, last: D, ...more })
 const tick = (d: Data, slot: Slot) => editItem(d, slot, { done: true })
@@ -164,7 +167,7 @@ test('short on time hides the last two, but never a ticked one', () => {
 
 test('preview ignores the workout in progress', () => {
   const d = swapToday(tick(fresh(), 'push'), 'legs', 'leg-press')
-  expect(previewWorkout(d, 'A', D).items.map(i => [i.ex.id, i.done])).toContainEqual(['squat', false])
+  expect(previewWorkout(d, 'A', D, D).items.map(i => [i.ex.id, i.done])).toContainEqual(['squat', false])
 })
 
 test('extras: accept changes the plan, decline only waits', () => {
@@ -175,4 +178,49 @@ test('extras: accept changes the plan, decline only waits', () => {
 test('a slot nothing fits is reported', () => {
   const p: Profile = { ...strongClimber, pain: ['knee', 'lowerBack', 'shoulder', 'elbow', 'wrist', 'fingers'] }
   expect(todaysWorkout(fresh(p), D).missing).toEqual(['push', 'core'])
+})
+
+const bench = (last: string, dates: string[], more: Partial<Target> = {}): Data =>
+  ({ ...fresh(), targets: { 'bench-press@6': at(50, { last, ...more }) }, sessions: dates.map(date => ({ date, letter: 'B', entries: [] })) })
+
+test('a workout dated in the future is not a break', () => {
+  for (const ahead of [20, 60]) expect(item(bench(addDays(D, ahead), [addDays(D, ahead)]), 'push')).toMatchObject({ planned: 50, learning: false })
+  expect(item(bench(addDays(D, -2), [addDays(D, -2), '2027-03-01']), 'push').planned).toBe(50)
+})
+
+test('an exercise not done for 12 weeks restarts lighter even when training went on', () => {
+  const weekly = Array.from({ length: 12 }, (_, i) => addDays(D, -84 + 7 * i))
+  expect(item(bench(addDays(D, -84), weekly), 'push')).toMatchObject({ planned: 35, learning: true })
+  expect(item(bench(addDays(D, -83), weekly), 'push').planned).toBe(50)
+})
+
+test('a new painful area replaces a workout begun with nothing ticked', () => {
+  const begun = setShort(fresh(), false)
+  expect(item(updateProfile(begun, { ...strongClimber, pain: ['shoulder'] }, D), 'push')?.ex.id).not.toBe('bench-press')
+})
+
+test('what was ticked before midnight is logged as shown', () => {
+  const d = editItem(bench(addDays(D, -13), [addDays(D, -13)]), 'push', { done: true })
+  expect(done(d, addDays(D, 1)).sessions.at(-1)).toMatchObject({ date: addDays(D, 1), entries: [{ value: 50 }] })
+  const climb = toggleActivity(tick(fresh(), 'pull'), addDays(D, 2), 'climbing')
+  expect(done(climb, addDays(D, 1)).sessions[0].entries[0].sets).toBe(3)
+})
+
+test('a workout begun but never ticked is gone the next day', () => {
+  const d = swapToday(fresh(), 'legs', 'leg-press')
+  expect(item(d, 'legs').ex.id).toBe('leg-press')
+  expect(item(d, 'legs', addDays(D, 1)).ex.id).toBe('squat')
+  const next = editItem(d, 'push', { done: true }, addDays(D, 1))
+  expect([next.draft!.date, next.draft!.items.legs]).toEqual([addDays(D, 1), undefined])
+})
+
+test('a preview of a later day assumes training goes on', () => {
+  const d = bench(addDays(D, -2), [addDays(D, -2)])
+  const push = (date: string) => previewWorkout(d, 'A', date, D).items.find(i => i.slot === 'push')!.planned
+  expect([push(addDays(D, 15)), push(addDays(D, 60))]).toEqual([50, 50])
+})
+
+test('keeping the extras does not take Undo away, and Undo does not ask again', () => {
+  const end = declineExtras(done(tick(fresh(), 'legs')), '2027-01-20')
+  expect(undoFinish(end)).toMatchObject({ sessions: [], plan: { extrasSince: '2027-01-20' } })
 })

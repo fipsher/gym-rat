@@ -174,6 +174,8 @@ Screen text at the top of each workout: "5 minutes easy cardio first". Warm-up s
 - A workout is logged on the local date it is finished, planned or not. Only one workout per date counts for the calendar display; a second the same day is allowed.
 - **Lighter days:** if tomorrow has climbing, exercises tagged pull or grip get one set fewer (minimum 1) at the **same weight**. If tomorrow has dance, the same for tag legs. Sport has no effect. Feedback counts as usual. [Call] Weight is not reduced because the same workout often falls on the same weekday, so a Friday before a Saturday climb would otherwise never progress.
 - **After a break** since the last workout: 14+ days: 90% of the weight; 28+: 80%; 56+: 70% and first-3-sessions behaviour restarts. Bodyweight reps and holds scale too; help rises instead. The reduced value becomes the new target once ticked.
+- Added after the final review [Call]: an exercise not done for 12 weeks (84 days) gets the 56+ day rule even if training went on. A last workout dated in the future is no break. Future days in the calendar show only a break there has already been.
+- Unfinished workout [Call]: one begun on an earlier day with something ticked shows a notice: carry on, save it for that day, or start again. With nothing ticked it is dropped the next day, and a change of goals or painful areas replaces it at once. Just past midnight the numbers stay as they were shown.
 
 ### 6.7 Painful areas
 

@@ -120,3 +120,13 @@ test('tapping the current tab goes back to its first screen', async () => {
   await user.click(screen.getByRole('button', { name: 'Me' }))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Me')
 })
+
+test('a refused share sheet falls back to a download', async () => {
+  Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+  Object.assign(navigator, { share: vi.fn().mockRejectedValue(new DOMException('', 'NotAllowedError')), canShare: () => true })
+  vi.spyOn(window, 'alert').mockImplementation(() => {})
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const user = await me()
+  await press(user, 'Save backup')
+  await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+})

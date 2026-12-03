@@ -3,7 +3,7 @@ import { byId } from '../core/catalogue'
 import { ACTIVITIES } from '../core/data'
 import { addDays, weekday } from '../core/dates'
 import { activitiesOn, changeWeek, dayStatus, letterOn, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
-import { previewWorkout, todaysWorkout } from '../core/workout'
+import { draftOn, previewWorkout, todaysWorkout } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, useToday } from './common'
@@ -58,7 +58,7 @@ export function Calendar() {
 
   const days: string[] = []
   for (let d = month; d < nextMonth(month); d = addDays(d, 1)) days.push(d)
-  const upcoming = letter && (sel === today && data.draft ? todaysWorkout(data, sel) : previewWorkout(data, letter, sel))
+  const upcoming = letter && (sel === today && draftOn(data, sel) ? todaysWorkout(data, sel) : previewWorkout(data, letter, sel, today))
   const lighter = letter ? lighterTags(data, sel) : []
 
   return <main className="page" key="calendar">

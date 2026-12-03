@@ -51,7 +51,7 @@ export interface Entry { id: string; sets: number; reps: number; value: number; 
 export interface Session { date: string; letter: Letter; entries: Entry[] }
 export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
-export interface Draft { letter: Letter; short: boolean; profile: Profile; workout: Workout; items: Partial<Record<Slot, DraftItem>> }
+export interface Draft { /** Day it was begun. */ date: string; letter: Letter; short: boolean; profile: Profile; workout: Workout; items: Partial<Record<Slot, DraftItem>> }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
 export interface Notice { kind: 'easier' | 'offerHarder'; from: string; to: string }
 

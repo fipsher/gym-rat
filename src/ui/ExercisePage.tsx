@@ -2,7 +2,7 @@ import { CARRY_SECONDS, isHelp, isLoaded, parseWeight, stepDown, stepUp } from '
 import type { DraftItem, Feedback } from '../core/types'
 import type { Item } from '../core/workout'
 import { useT } from '../i18n'
-import { Heading } from './common'
+import { Heading, leaveField } from './common'
 import { Demo } from './Demo'
 import { MuscleMap } from './MuscleMap'
 import { Video } from './Video'
@@ -29,8 +29,8 @@ export function ExercisePage({ item, onEdit, onSwap, onBack }: { item: Item; onE
 
   return <>
     <div className="bar">
-      <button type="button" className="back" onClick={onBack}>‹ {t.exercise.toList}</button>
-      <button type="button" className="back" onClick={onSwap}>{t.exercise.swap}</button>
+      <button type="button" className="back" onClick={() => { leaveField(); onBack() }}>‹ {t.exercise.toList}</button>
+      <button type="button" className="back" onClick={() => { leaveField(); onSwap() }}>{t.exercise.swap}</button>
     </div>
     <Heading>{name}</Heading>
     <p className="muted">{muscles[0].toUpperCase() + muscles.slice(1)}</p>
@@ -62,7 +62,7 @@ export function ExercisePage({ item, onEdit, onSwap, onBack }: { item: Item; onE
       <div className="feedback">{FEEDBACK.map(f =>
         <button key={f} type="button" aria-pressed={item.feedback === f} onClick={() => onEdit({ feedback: item.feedback === f ? undefined : f })}>{t.feedback[f]}</button>)}</div>
     </div>
-    <button type="button" className="main" onClick={() => { onEdit({ done: true }); onBack() }}>{t.exercise.done}</button>
+    <button type="button" className="main" onClick={() => { leaveField(); onEdit({ done: true }); onBack() }}>{t.exercise.done}</button>
     <div className="box"><h2>{t.exercise.howTo}</h2><ul className="list">{tips.map(x => <li key={x}>{x}</li>)}</ul></div>
     <div className="box"><h2>{t.exercise.why}</h2><p>{why}</p></div>
     <Video id={ex.id} />
