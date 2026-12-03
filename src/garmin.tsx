@@ -1,10 +1,9 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, today } from './core/dates'
-import { mergeDays, parseActivities, parseDays, readGarmin, tokenExpiry, type GarminActivity, type GarminDay, type GarminStore } from './core/garmin'
+import { GARMIN_KEY, mergeDays, parseActivities, parseDays, readGarmin, tokenExpiry, type GarminActivity, type GarminDay, type GarminStore } from './core/garmin'
 import { useData } from './store'
 
 export const PROXY = 'https://gym-rat-garmin.gymratproxy.workers.dev'
-export const GARMIN_KEY = 'gymrat-garmin'
 export type GarminError = 'keyRefused' | 'unreachable'
 export interface Garmin {
   /** null: not connected. */
@@ -91,7 +90,7 @@ export function GarminProvider({ children }: { children: ReactNode }) {
   const { data } = useData()
 
   // A full reset clears the profile, and clearData this entry: forget the connection too.
-  useEffect(() => { if (!data.profile) { latest.current = load(); setStore(latest.current) } }, [data.profile])
+  useEffect(() => { if (!data.profile) { latest.current = load(); setStore(latest.current); setError(null) } }, [data.profile])
 
   const commit = (s: GarminStore | null) => {
     if (!alive.current) return // unmounted ("Start again" remounts the app): never write back what clearData removed
@@ -111,6 +110,7 @@ export function GarminProvider({ children }: { children: ReactNode }) {
   }
 
   const fetchRange = (from: string, to: string) => {
+    if (!latest.current) return Promise.resolve()
     const id = `${from}/${to}`
     let p = pending.current.get(id)
     if (!p) {
@@ -134,7 +134,7 @@ export function GarminProvider({ children }: { children: ReactNode }) {
     try {
       const to = today()
       const days = await fetchDays(c, addDays(to, -30), to)
-      commit({ key, token: c.token, days: mergeDays({}, days, to), fetched: Date.now() })
+      commit({ key, token: c.token, days: mergeDays({}, days, to), fetched: Date.now(), answered: latest.current?.answered })
       setError(null)
       return null
     } catch (e) { return e as GarminError }
