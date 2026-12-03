@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { emptyData } from '../core/data'
 import { fullData, fullDataV1, strongClimber } from '../core/fixtures'
 import { climberData, D, openApp, stored, useCleanApp } from './testing'
 
@@ -94,15 +95,32 @@ test('without a share sheet the backup downloads', async () => {
   expect(stored().lastBackup).toBe(D)
 })
 
-test('delete all asks first', async () => {
-  const user = await me()
+test('full reset asks, then removes everything but the language', async () => {
+  localStorage.setItem('gymrat-v1', '{}')
+  const data = climberData({ language: 'uk' })
+  const { user } = openApp(data)
+  await press(user, 'Профіль')
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-  await press(user, 'Delete all data')
-  expect(stored().profile).not.toBeNull()
+  await press(user, 'Повне скидання')
+  expect([stored(), localStorage.getItem('gymrat-v1')]).toEqual([data, '{}'])
   confirm.mockReturnValue(true)
-  await press(user, 'Delete all data')
-  expect(stored().profile).toBeNull()
-  expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
+  await press(user, 'Повне скидання')
+  expect(confirm).toHaveBeenLastCalledWith('Скинути все на цьому телефоні? Це не можна скасувати.')
+  expect([stored(), localStorage.getItem('gymrat-v1')]).toEqual([emptyData('uk'), null])
+  expect(screen.getByRole('button', { name: 'Почати' })).toBeTruthy()
+  cleanup()
+  openApp()
+  expect(screen.getByRole('button', { name: 'Почати' })).toBeTruthy()
+})
+
+test('the reset box says what goes and offers a backup first', async () => {
+  Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const user = await me()
+  expect(screen.getByText(/plan, goals, weights, history, measurements and calendar/)).toBeTruthy()
+  await press(user, 'Save a backup first')
+  expect(click).toHaveBeenCalledTimes(1)
+  expect(stored().lastBackup).toBe(D)
 })
 
 test('food page shows numbers for adults and none under 18', async () => {

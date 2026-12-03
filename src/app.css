@@ -33,7 +33,7 @@ p { margin: 4px 0; }
 
 .main { display: block; width: 100%; background: var(--green); color: #fff; text-align: center; font-weight: 600; font-size: 18px; border-radius: 15px; padding: 15px; margin-top: 14px; }
 .quiet { display: block; width: 100%; text-align: center; color: var(--green); font-weight: 600; padding: 12px; margin-top: 6px; cursor: pointer; }
-.danger { color: #8c1d1d; }
+.main.danger { background: #8c1d1d; }
 .back { display: inline-block; color: var(--green); font-weight: 600; font-size: 17px; min-height: 44px; }
 .file { position: relative; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

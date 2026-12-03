@@ -22,12 +22,12 @@ export function saveData(d: Data): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch { return false }
 }
 
-export const clearData = () => localStorage.removeItem(KEY)
+export const clearData = () => [KEY, OLD_COPY].forEach(k => localStorage.removeItem(k))
 
 export const backupFile = (d: Data, date: string) =>
   new File([JSON.stringify({ ...d, undo: null })], `gym-rat-${date}.json`, { type: 'application/json' })
 
-interface Store { data: Data; update(fn: (d: Data) => Data): void; saveFailed: boolean }
+interface Store { data: Data; update(fn: (d: Data) => Data): void; /** Forgets everything except the language. */ reset(): void; saveFailed: boolean }
 const Context = createContext<Store | null>(null)
 
 export function DataProvider({ initial, children }: { initial: Data; children: ReactNode }) {
@@ -59,7 +59,8 @@ export function DataProvider({ initial, children }: { initial: Data; children: R
       navigator.storage?.persist?.().catch(() => {})
     }
   }
-  return <Context value={{ data, update, saveFailed }}>{children}</Context>
+  const reset = () => { clearData(); update(d => emptyData(d.language)) }
+  return <Context value={{ data, update, reset, saveFailed }}>{children}</Context>
 }
 
 export function useData(): Store {

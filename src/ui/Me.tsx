@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { emptyData } from '../core/data'
 import { updateProfile } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -12,7 +11,7 @@ type Page = Part | 'swapped' | 'food' | 'credits'
 
 export function Me() {
   const { t, lang, date: format } = useT()
-  const { data, update } = useData()
+  const { data, update, reset } = useData()
   const [page, setPage] = useState<Page | null>(null)
   const [message, setMessage] = useState('')
   const saveBackup = useSaveBackup()
@@ -43,8 +42,13 @@ export function Me() {
       <button type="button" className="main" onClick={() => void saveBackup()}>{t.me.saveBackup}</button>
       <RestoreBackup label={t.me.restore} onRestore={d => { update(() => d); setMessage(t.me.restored) }} />
     </div>
-    <button type="button" className="quiet danger" onClick={() => { if (confirm(t.me.confirmDelete)) update(d => emptyData(d.language)) }}>{t.me.deleteAll}</button>
     <p className="muted">{t.me.notMedical}</p>
+    <div className="box">
+      <h2>{t.me.reset}</h2>
+      <p className="muted">{t.me.resetText}</p>
+      <button type="button" className="choice wide" onClick={() => void saveBackup()}>{t.me.backupFirst}</button>
+      <button type="button" className="main danger" onClick={() => { if (confirm(t.me.confirmReset)) reset() }}>{t.me.reset}</button>
+    </div>
   </main>
 }
 
