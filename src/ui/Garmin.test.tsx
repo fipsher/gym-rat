@@ -174,3 +174,80 @@ test('the month renders in Ukrainian', async () => {
   expect(screen.getByRole('img', { name: 'Сон: грудень 2026 р.' })).toBeTruthy()
   expect(screen.getAllByText('7,2 год').length).toBeGreaterThan(0)
 })
+
+// Task 8: Get Garmin training
+const lift = { activityId: 11, activityName: 'Strength', startTimeLocal: '2026-12-03 18:00:00', duration: 3480, averageHR: 118.4, calories: 320, activityType: { typeKey: 'strength_training' } }
+const walkA = { activityId: 12, activityName: 'Walk', startTimeLocal: '2026-12-03 07:10:00', duration: 1800, activityType: { typeKey: 'walking' } }
+function withActivities(list: object[], fail = false) {
+  const fetch = garmin().getMockImplementation()!
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (new URL(url).pathname.startsWith('/activitylist-service/')) return fail ? new Response('', { status: 503 }) : new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } })
+    return fetch(url, init)
+  }))
+}
+const done = { date: '2026-12-03', day: 'backArms' as const, entries: [] }
+const stored = () => JSON.parse(localStorage.getItem('gymrat')!)
+
+test('Get Garmin training: hidden when not connected', async () => {
+  garmin()
+  await progress(climberData({ sessions: [done] }))
+  expect(screen.queryByRole('button', { name: 'Get Garmin training' })).toBeNull()
+})
+
+test('Get Garmin training attaches the one strength activity, and Remove clears it', async () => {
+  withActivities([walkA, lift])
+  connected({})
+  const user = await progress(climberData({ sessions: [done] }))
+  await user.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  expect(await screen.findByText('Garmin training added: 58 min, 118 bpm, 320 kcal')).toBeTruthy()
+  expect(stored().sessions[0].garmin).toEqual({ id: 11, minutes: 58, hr: 118, kcal: 320 })
+  expect(screen.queryByRole('button', { name: 'Get Garmin training' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(stored().sessions[0].garmin).toBeUndefined()
+  expect(screen.getByRole('button', { name: 'Get Garmin training' })).toBeTruthy()
+})
+
+test('Get Garmin training lists several, and None of these changes nothing', async () => {
+  withActivities([walkA])
+  connected({})
+  const user = await progress(climberData({ sessions: [done] }))
+  await user.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  expect(await screen.findByText('Which of these was your workout?')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'None of these' }))
+  expect(screen.queryByText('Which of these was your workout?')).toBeNull()
+  expect(stored().sessions[0].garmin).toBeUndefined()
+  await user.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  await user.click(await screen.findByRole('button', { name: 'Walk, 07:10, 30 min' }))
+  expect(stored().sessions[0].garmin).toEqual({ id: 12, minutes: 30 })
+})
+
+test('Get Garmin training: no activity says so; a failed call shows the error and changes nothing', async () => {
+  withActivities([])
+  connected({})
+  const user = await progress(climberData({ sessions: [done] }))
+  await user.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  expect(await screen.findByText("No Garmin training that day. If the watch hasn't synced yet, try again later.")).toBeTruthy()
+  cleanup()
+  withActivities([], true)
+  const again = await progress(climberData({ sessions: [done] }))
+  await again.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  expect((await screen.findAllByRole('alert')).some(a => /Could not reach Garmin/.test(a.textContent!))).toBe(true)
+  expect(stored().sessions[0].garmin).toBeUndefined()
+})
+
+test('Get Garmin training is on the done screen of Today', async () => {
+  withActivities([lift])
+  connected({})
+  const { user } = openApp(climberData({ sessions: [done] }))
+  await user.click(screen.getByRole('button', { name: 'Get Garmin training' }))
+  expect(await screen.findByText('Garmin training added: 58 min, 118 bpm, 320 kcal')).toBeTruthy()
+  expect(stored().sessions[0].garmin.id).toBe(11)
+})
+
+test('Get Garmin training in Ukrainian', async () => {
+  withActivities([lift])
+  connected({})
+  const { user } = openApp(climberData({ language: 'uk', sessions: [done] }))
+  await user.click(screen.getByRole('button', { name: 'Взяти тренування з Garmin' }))
+  expect(await screen.findByText('Тренування з Garmin додано: 58 хв, 118 уд/хв, 320 ккал')).toBeTruthy()
+})

@@ -90,3 +90,16 @@ export function tokenExpiry(jwt: string): number | null {
     return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null
   } catch { return null }
 }
+
+/** The local date a 'YYYY-MM-DD HH:MM:SS' start plus `minutes` lands on. Date.UTC only does the arithmetic: no time zone is involved. */
+const endDate = (start: string, minutes: number) => {
+  const [y, m, d, h, mi] = start.split(/[- :]/).map(Number)
+  return new Date(Date.UTC(y, m - 1, d, h, mi + minutes)).toISOString().slice(0, 10)
+}
+
+/** A workout belongs to the date it ended on. `used`: recording ids on the other sessions. */
+export function pickRecording(list: GarminActivity[], date: string, used: number[]): { auto: GarminActivity } | { choose: GarminActivity[] } | { none: true } {
+  const mine = list.filter(a => endDate(a.start, a.minutes) === date && !used.includes(a.id)).sort((a, b) => a.start.localeCompare(b.start))
+  const strong = mine.filter(a => a.strength)
+  return strong.length === 1 ? { auto: strong[0] } : mine.length ? { choose: mine } : { none: true }
+}

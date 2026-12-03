@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { addDays, today } from '../core/dates'
-import type { GarminDay } from '../core/garmin'
+import { pickRecording, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
+import { attachRecording } from '../core/workout'
 import { useT } from '../i18n'
 import { useGarmin, type GarminError } from '../garmin'
 import { useData } from '../store'
@@ -22,6 +23,57 @@ const CARDS: { key: Measure; title: 'sleep' | 'hrvCard' | 'battery' | 'resting';
   { key: 'restingHr', title: 'resting', unit: 'bpm' },
 ]
 const value = (d: GarminDay | undefined, k: Measure) => d?.[k] === undefined ? undefined : k === 'sleepMin' ? d[k]! / 60 : d[k]!
+
+/** "58 min, 118 bpm, 320 kcal" */
+export function useSummary() {
+  const { t, num } = useT()
+  const u = t.garmin.unit
+  return (r: Recording) => [`${num(r.minutes)} ${u.min}`, r.hr !== undefined && `${num(r.hr)} ${u.bpm}`, r.kcal !== undefined && `${num(r.kcal)} ${u.kcal}`].filter(Boolean).join(', ')
+}
+
+/** Finds the Garmin recording of the workout at `index` in sessions; the button stays off while Garmin answers. */
+export function GetTraining({ index, summaryLine }: { index: number; summaryLine?: boolean }) {
+  const { t, num } = useT()
+  const { store, activities } = useGarmin()
+  const { data, update } = useData()
+  const summary = useSummary()
+  const g = t.garmin
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | GarminError | GarminActivity[] | null>(null)
+  const session = data.sessions[index]
+  if (!store || !session) return null
+  const attach = (rec: Recording | null) => update(d => attachRecording(d, index, rec))
+  const take = (a: GarminActivity) => {
+    const rec: Recording = { id: a.id, minutes: a.minutes, ...(a.hr !== undefined && { hr: a.hr }), ...(a.kcal !== undefined && { kcal: a.kcal }) }
+    attach(rec)
+    setNote(g.added(summary(rec)))
+  }
+  const get = async () => {
+    setBusy(true)
+    setNote(null)
+    const found = await activities(session.date)
+    setBusy(false)
+    if (typeof found === 'string') return setNote(found)
+    const used = data.sessions.flatMap((s, i) => (i !== index && s.garmin ? [s.garmin.id] : []))
+    const pick = pickRecording(found, session.date, used)
+    if ('auto' in pick) take(pick.auto)
+    else setNote('choose' in pick ? pick.choose : g.nothing)
+  }
+  const message = typeof note === 'string' && note !== 'keyRefused' && note !== 'unreachable' ? note : null
+  return <div className="gm-get">
+    {session.garmin ? <>
+      {summaryLine && !message && <p>{summary(session.garmin)}</p>}
+      <button type="button" className="choice" onClick={() => { attach(null); setNote(null) }}>{g.remove}</button>
+    </> : <button type="button" className="choice" disabled={busy} onClick={() => void get()}>{g.get}</button>}
+    {message && <p role="status">{message}</p>}
+    {note === 'keyRefused' || note === 'unreachable' ? <div className="error" role="alert"><p>{g[note]}</p></div> : null}
+    {Array.isArray(note) && !session.garmin && <>
+      <p>{g.which}</p>
+      {note.map(a => <button type="button" className="choice" key={a.id} onClick={() => take(a)}>{g.option(a.name, a.start.slice(11, 16), num(a.minutes))}</button>)}
+      <button type="button" className="choice" onClick={() => setNote(null)}>{g.noneOfThese}</button>
+    </>}
+  </div>
+}
 
 export function GarminMonth() {
   const { t, num, date: format } = useT()
@@ -60,7 +112,8 @@ export function GarminMonth() {
   const gym = new Set(data.sessions.map(s => s.date))
   const band = Array.from({ length: n }, (_, i) => store.days[dateOf(i + 1)]).findLast(d => d?.hrvLow !== undefined && d.hrvHigh !== undefined)
   const selDay = +sel.slice(8)
-  const workouts = data.sessions.filter(s => s.date === sel)
+  const workouts = data.sessions.map((s, i) => ({ s, i })).filter(({ s }) => s.date === sel)
+  const summary = useSummary()
   const show = (v: number | undefined, unit?: 'h' | 'ms' | 'bpm') =>
     v === undefined ? g.noData : [num(Math.round(v * 10) / 10), unit && g.unit[unit]].filter(Boolean).join(' ')
 
@@ -108,10 +161,13 @@ export function GarminMonth() {
     <div className="box">
       <h2>{format(sel, 'day')}</h2>
       {CARDS.map(c => <p className="gm-row" key={c.key}><span>{g[c.title]}</span><b>{show(value(store.days[sel], c.key), c.unit)}</b></p>)}
-      {workouts.map((s, i) => <p className="gm-row" key={i}>
-        <span>{t.activity.gym}: {t.theme[s.day]}</span>
-        <b>{s.garmin ? [`${num(s.garmin.minutes)} ${g.unit.min}`, s.garmin.hr !== undefined && `${num(s.garmin.hr)} ${g.unit.bpm}`, s.garmin.kcal !== undefined && `${num(s.garmin.kcal)} ${g.unit.kcal}`].filter(Boolean).join(', ') : g.notRecorded}</b>
-      </p>)}
+      {workouts.map(({ s, i }) => <div key={i}>
+        <p className="gm-row">
+          <span>{t.activity.gym}: {t.theme[s.day]}</span>
+          <b>{s.garmin ? summary(s.garmin) : g.notRecorded}</b>
+        </p>
+        <GetTraining index={i} />
+      </div>)}
     </div>
     {CARDS.map(card)}
   </>

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { mergeDays, parseActivities, parseDays, readGarmin, tokenExpiry } from './garmin'
+import { mergeDays, parseActivities, parseDays, pickRecording, readGarmin, tokenExpiry } from './garmin'
 import summaries from './garmin-fixtures/summaries.json'
 import sleep from './garmin-fixtures/sleep.json'
 
@@ -80,4 +80,25 @@ test('parseActivities maps activities, tells strength and cardio apart, and skip
     expect(parseActivities([bad])).toEqual([])
   }
   expect(parseActivities({ data: [] })).toEqual([])
+})
+
+const act = (id: number, start: string, minutes: number, strength: boolean) => ({ id, name: `a${id}`, start, minutes, strength })
+test('pickRecording: one strength activity is attached, even beside a walk', () => {
+  const walk = act(2, '2026-12-03 07:00:00', 30, false), lift = act(1, '2026-12-03 18:00:00', 60, true)
+  expect(pickRecording([lift], '2026-12-03', [])).toEqual({ auto: lift })
+  expect(pickRecording([walk, lift], '2026-12-03', [])).toEqual({ auto: lift })
+})
+test('pickRecording: two strength, or only a walk, are offered sorted by start; nothing is none', () => {
+  const a = act(1, '2026-12-03 18:00:00', 60, true), b = act(2, '2026-12-03 09:00:00', 60, true), w = act(3, '2026-12-03 07:00:00', 30, false)
+  expect(pickRecording([a, b], '2026-12-03', [])).toEqual({ choose: [b, a] })
+  expect(pickRecording([w], '2026-12-03', [])).toEqual({ choose: [w] })
+  expect(pickRecording([w], '2026-12-04', [])).toEqual({ none: true })
+})
+test('pickRecording: a workout 23:30 to 00:20 belongs to the 4th, not the 3rd', () => {
+  const late = act(1, '2026-12-03 23:30:00', 50, true)
+  expect(pickRecording([late], '2026-12-04', [])).toEqual({ auto: late })
+  expect(pickRecording([late], '2026-12-03', [])).toEqual({ none: true })
+})
+test('pickRecording: a used id is skipped', () => {
+  expect(pickRecording([act(1, '2026-12-03 18:00:00', 60, true)], '2026-12-03', [1])).toEqual({ none: true })
 })

@@ -11,6 +11,7 @@ import { useData } from '../store'
 import { Heading, useDose, useSaveBackup, useToday } from './common'
 import { Demo } from './Demo'
 import { ExercisePage } from './ExercisePage'
+import { GetTraining } from './Garmin'
 import { Swap } from './Swap'
 
 export function Today() {
@@ -44,6 +45,7 @@ export function Today() {
       <Heading>{t.today.doneTitle}</Heading>
       <p>{t.today.doneText}</p>
       {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
+      {data.sessions.at(-1)?.date === date && <GetTraining index={data.sessions.length - 1} summaryLine />}
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       <DaySummary items={next.items} />
