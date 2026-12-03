@@ -1,6 +1,6 @@
 # Gym Rat: design
 
-Status: draft, reviewed by a fresh builder, waiting for approval. Date: 2026-12-03.
+Status: approved by the owner 2026-12-03. Date: 2026-12-03.
 
 Labels: **[Decided]** = the owner said it or approved it in a mockup. **[Proposed]** = shown to the owner in conversation and not objected to. **[Call]** = the author's decision, first seen here.
 
