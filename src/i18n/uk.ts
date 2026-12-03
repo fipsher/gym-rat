@@ -173,6 +173,10 @@ export const uk: Strings = {
     confirmDisconnect: 'Відключити Garmin? Дані з Garmin буде видалено з цього телефона. Ваші тренування залишаться.',
     keyRefused: 'Garmin більше не приймає цей ключ. Створіть новий у Garmin Connect і вставте його сюди.',
     unreachable: 'Не вдалося зв’язатися з Garmin. Показані дані можуть бути застарілими.',
+    sleep: 'Сон', hrvCard: 'HRV', battery: 'Body Battery, максимум', resting: 'Пульс спокою',
+    average: (n: string) => `середнє ${n}`, usual: 'Затінено: ваша звичайна норма', noData: 'Немає даних', notRecorded: 'Не записано',
+    chart: (name: string, month: string) => `${name}: ${month}`,
+    unit: { h: 'год', ms: 'мс', bpm: 'уд/хв', min: 'хв', kcal: 'ккал' },
   },
 
   food: {

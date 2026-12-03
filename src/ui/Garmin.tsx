@@ -1,8 +1,121 @@
-import { useState } from 'react'
-import { today } from '../core/dates'
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { addDays, today } from '../core/dates'
+import type { GarminDay } from '../core/garmin'
 import { useT } from '../i18n'
 import { useGarmin, type GarminError } from '../garmin'
-import { Heading } from './common'
+import { useData } from '../store'
+import { Heading, useToday } from './common'
+
+const firstOf = (date: string) => `${date.slice(0, 7)}-01`
+const daysIn = (first: string) => +addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1).slice(8)
+/** Months already asked for since the page loaded: going back and forth never asks twice. */
+const fetched = new Set<string>()
+
+// SVG geometry: days share one x scale (6..294), bars and lines sit above the baseline at y 58.
+const left = 6, span = 288, base = 58, top = 2, dotsY = 65
+
+type Measure = 'sleepMin' | 'hrv' | 'battery' | 'restingHr'
+const CARDS: { key: Measure; title: 'sleep' | 'hrvCard' | 'battery' | 'resting'; unit?: 'h' | 'ms' | 'bpm'; bar?: number }[] = [
+  { key: 'sleepMin', title: 'sleep', unit: 'h', bar: 10 },
+  { key: 'hrv', title: 'hrvCard', unit: 'ms' },
+  { key: 'battery', title: 'battery', bar: 100 },
+  { key: 'restingHr', title: 'resting', unit: 'bpm' },
+]
+const value = (d: GarminDay | undefined, k: Measure) => d?.[k] === undefined ? undefined : k === 'sleepMin' ? d[k]! / 60 : d[k]!
+
+export function GarminMonth() {
+  const { t, num, date: format } = useT()
+  const { store, error, fetchRange } = useGarmin()
+  const { data } = useData()
+  const now = useToday()
+  const g = t.garmin
+  const [month, setMonth] = useState(firstOf(now))
+  const [sel, setSel] = useState(now)
+  const n = daysIn(month)
+  const last = addDays(month, n - 1)
+  const shown = last < now ? last : now // no marks after today
+  const lastDay = +shown.slice(8) * (shown < month ? 0 : 1)
+  const dateOf = (d: number) => addDays(month, d - 1)
+  const x = (d: number) => left + (d - 0.5) * (span / n)
+
+  useEffect(() => {
+    if (!store || fetched.has(month)) return
+    fetched.add(month)
+    void fetchRange(month, shown)
+  }, [month, !!store]) // eslint-disable-line react-hooks/exhaustive-deps -- once per month and connection
+
+  if (!store) return null
+  const go = (first: string) => { setMonth(first); setSel(addDays(first, daysIn(first) - 1) < now ? addDays(first, daysIn(first) - 1) : now) }
+  const choose = (d: number) => setSel(dateOf(Math.max(1, Math.min(lastDay, d))))
+  const pick = (e: MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    if (!r.width) return
+    choose(Math.ceil(((e.clientX - r.left) / r.width * 300 - left) / (span / n)))
+  }
+  const keys = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    choose(+sel.slice(8) + (e.key === 'ArrowLeft' ? -1 : 1))
+  }
+  const gym = new Set(data.sessions.map(s => s.date))
+  const band = Array.from({ length: n }, (_, i) => store.days[dateOf(i + 1)]).findLast(d => d?.hrvLow !== undefined && d.hrvHigh !== undefined)
+  const selDay = +sel.slice(8)
+  const workouts = data.sessions.filter(s => s.date === sel)
+  const show = (v: number | undefined, unit?: 'h' | 'ms' | 'bpm') =>
+    v === undefined ? g.noData : [num(Math.round(v * 10) / 10), unit && g.unit[unit]].filter(Boolean).join(' ')
+
+  const card = ({ key, title, unit, bar }: (typeof CARDS)[number]) => {
+    const vals = Array.from({ length: n }, (_, i) => i + 1 <= lastDay ? value(store.days[dateOf(i + 1)], key) : undefined)
+    const have = vals.filter((v): v is number => v !== undefined)
+    const avg = have.length ? have.reduce((a, b) => a + b, 0) / have.length : null
+    const withBand = key === 'hrv' ? band : undefined
+    const all = [...have, ...(withBand ? [withBand.hrvLow!, withBand.hrvHigh!] : [])]
+    const lo = bar ? 0 : Math.min(...all), hi = bar ?? Math.max(...all)
+    const pad = bar ? 0 : (hi - lo) * 0.1 || 1
+    const y = (v: number) => base - ((base - top) * (Math.min(v, hi + pad) - (lo - pad))) / (hi + pad - (lo - pad))
+    const w = span / n
+    let line = ''
+    vals.forEach((v, i) => { if (v !== undefined) line += `${vals[i - 1] === undefined ? 'M' : 'L'}${x(i + 1)} ${y(v)}` })
+    const name = g[title]
+    return <div className="box" key={key}>
+      <div className="gm-head"><h2>{name}</h2>{avg !== null && <span className="muted">{g.average(show(avg, unit))}</span>}</div>
+      {withBand && <p className="muted">{g.usual}</p>}
+      <svg className="gm-chart" viewBox="0 0 300 82" tabIndex={0} role="img" aria-label={g.chart(name, format(month, 'month'))} onClick={pick} onKeyDown={keys}>
+        <rect className="gm-sel" x={x(selDay) - w / 2} y={top} width={w} height={base - top} />
+        {withBand && <rect className="gm-band" x={left} y={y(withBand.hrvHigh!)} width={span} height={y(withBand.hrvLow!) - y(withBand.hrvHigh!)} />}
+        <line className="gm-base" x1={left} x2={left + span} y1={base} y2={base} />
+        {bar ? vals.map((v, i) => {
+          if (v === undefined) return null
+          const r = Math.min(3, (w - 2) / 2), l = x(i + 1) - (w - 2) / 2, t = y(v)
+          return <path key={i} d={`M${l} ${base}V${t + r}q0-${r} ${r}-${r}h${w - 2 - 2 * r}q${r} 0 ${r} ${r}V${base}z`} />
+        }) : <>
+          {line && <path className="line" d={line} />}
+          {vals[selDay - 1] !== undefined && <circle className="gm-pick" cx={x(selDay)} cy={y(vals[selDay - 1]!)} r={4.5} />}
+        </>}
+        {Array.from({ length: n }, (_, i) => gym.has(dateOf(i + 1)) && <circle key={i} className="gm-gym" cx={x(i + 1)} cy={dotsY} r={2} />)}
+        {[1, 10, 20, 30].filter(d => d <= n).map(d => <text key={d} x={x(d)} y={79} textAnchor="middle">{d}</text>)}
+      </svg>
+    </div>
+  }
+
+  return <>
+    {error && <div className="error" role="alert"><p>{g[error]}</p></div>}
+    <div className="bar month-bar">
+      <button type="button" aria-label={t.calendar.prev} onClick={() => go(firstOf(addDays(month, -1)))}>‹</button>
+      <Heading>{format(month, 'month')}</Heading>
+      <button type="button" aria-label={t.calendar.next} disabled={last >= now} onClick={() => go(firstOf(addDays(month, n)))}>›</button>
+    </div>
+    <div className="box">
+      <h2>{format(sel, 'day')}</h2>
+      {CARDS.map(c => <p className="gm-row" key={c.key}><span>{g[c.title]}</span><b>{show(value(store.days[sel], c.key), c.unit)}</b></p>)}
+      {workouts.map((s, i) => <p className="gm-row" key={i}>
+        <span>{t.activity.gym}: {t.theme[s.day]}</span>
+        <b>{s.garmin ? [`${num(s.garmin.minutes)} ${g.unit.min}`, s.garmin.hr !== undefined && `${num(s.garmin.hr)} ${g.unit.bpm}`, s.garmin.kcal !== undefined && `${num(s.garmin.kcal)} ${g.unit.kcal}`].filter(Boolean).join(', ') : g.notRecorded}</b>
+      </p>)}
+    </div>
+    {CARDS.map(card)}
+  </>
+}
 
 export function GarminSetup() {
   const { t, date } = useT()

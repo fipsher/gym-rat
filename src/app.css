@@ -149,3 +149,18 @@ a.quiet { text-decoration: none; }
 .credits a { display: block; min-height: 44px; padding: 10px 0; color: var(--green); overflow-wrap: anywhere; }
 .garmin a { display: block; min-height: 44px; padding: 10px 0; color: var(--green); }
 .garmin .field input { width: 100%; min-width: 0; text-align: left; } /* the key is long: the 92px number box is too small */
+
+.gm-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.gm-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.gm-row:first-of-type { border-top: 0; }
+.gm-row b { text-align: right; }
+.gm-chart { display: block; width: 100%; margin-top: 4px; cursor: pointer; touch-action: manipulation; fill: var(--green); }
+.gm-chart:focus-visible { outline: 3px solid #2b7fff; outline-offset: 2px; }
+.gm-chart .line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; }
+.gm-chart .gm-sel { fill: var(--soft); }
+.gm-chart .gm-band { fill: var(--green); opacity: .1; }
+.gm-chart .gm-base { stroke: var(--line); stroke-width: 1; }
+.gm-chart .gm-pick { fill: var(--green); stroke: #fff; stroke-width: 2; }
+.gm-chart .gm-gym { fill: var(--ink); }
+.gm-chart text { fill: var(--muted); font-size: 10px; }
+.month-bar button:disabled { opacity: .3; }
