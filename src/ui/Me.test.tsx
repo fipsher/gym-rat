@@ -1,0 +1,113 @@
+import { screen, waitFor } from '@testing-library/react'
+import type { UserEvent } from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import { fullData, strongClimber } from '../core/fixtures'
+import { climberData, D, openApp, stored, useCleanApp } from './testing'
+
+useCleanApp()
+afterEach(() => { for (const k of ['share', 'canShare']) delete (navigator as unknown as Record<string, unknown>)[k] })
+
+const press = (user: UserEvent, name: string | RegExp) => user.click(screen.getByRole('button', { name }))
+async function me(data = climberData({ lastBackup: null })) {
+  const app = openApp(data)
+  await press(app.user, 'Me')
+  return app.user
+}
+const file = (text: string) => new File([text], 'backup.json', { type: 'application/json' })
+
+test('language changes everywhere at once', async () => {
+  const user = await me()
+  await press(user, 'Українська')
+  expect(screen.getByRole('button', { name: 'Календар' })).toBeTruthy()
+  expect(document.documentElement.lang).toBe('uk')
+})
+
+test('changing goals rebuilds the plan and keeps history', async () => {
+  const sessions = [{ date: '2026-12-01', letter: 'A' as const, entries: [{ id: 'squat', sets: 2, reps: 6, value: 40 }] }]
+  const user = await me(climberData({ sessions }))
+  await press(user, /Goals and style/)
+  await press(user, 'Upper body'); await press(user, 'Climbing'); await press(user, 'Save')
+  expect(screen.getByText('Choose at least one focus.')).toBeTruthy()
+  await press(user, 'Glutes'); await press(user, 'Save')
+  expect([stored().profile!.focus, stored().plan!.A.legs, stored().sessions]).toEqual([['glutes'], 'hip-thrust', sessions])
+})
+
+test('body details keep known weights and are validated', async () => {
+  const user = await me(climberData({ profile: { ...strongClimber, known: { squat: 60 } } }))
+  await press(user, /Body details/)
+  const field = screen.getByLabelText(/^Weight/)
+  await user.clear(field); await user.type(field, '20'); await press(user, 'Save')
+  expect(screen.getByText(/35 to 250/)).toBeTruthy()
+  await user.clear(field); await user.type(field, '77,5'); await press(user, 'Save')
+  expect(stored().profile).toEqual({ ...strongClimber, weightKg: 77.5, known: { squat: 60 } })
+})
+
+test('a swapped-out exercise can be allowed again', async () => {
+  const user = await me(climberData({ swappedOut: ['squat', 'plank'] }))
+  await press(user, /Swapped-out/)
+  await press(user, 'Allow again: Squat')
+  expect(stored().swappedOut).toEqual(['plank'])
+})
+
+test('restore: bad and newer files say why and keep data; a good one asks first', async () => {
+  const data = climberData()
+  const user = await me(data)
+  const input = screen.getByLabelText('Restore a backup')
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await user.upload(input, file('{oops'))
+  expect(await screen.findByText(/not a Gym Rat backup/)).toBeTruthy()
+  await user.upload(input, file('{"version":2}'))
+  expect(await screen.findByText(/newer version/)).toBeTruthy()
+  expect(confirm).not.toHaveBeenCalled()
+  await user.upload(input, file(JSON.stringify(fullData)))
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+  expect(stored()).toEqual(data)
+  confirm.mockReturnValue(true)
+  await user.upload(input, file(JSON.stringify(fullData)))
+  await waitFor(() => expect(stored()).toEqual(fullData))
+})
+
+test('backup goes to the share sheet and is remembered only when not cancelled', async () => {
+  const share = vi.fn().mockRejectedValueOnce(new DOMException('', 'AbortError')).mockResolvedValue(undefined)
+  Object.assign(navigator, { share, canShare: () => true })
+  const user = await me()
+  await press(user, 'Save backup')
+  expect(share.mock.calls[0][0].files[0].name).toBe('gym-rat-2026-12-03.json')
+  expect(stored().lastBackup).toBeNull()
+  await press(user, 'Save backup')
+  await waitFor(() => expect(stored().lastBackup).toBe(D))
+})
+
+test('without a share sheet the backup downloads', async () => {
+  Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const user = await me()
+  await press(user, 'Save backup')
+  expect(click).toHaveBeenCalledTimes(1)
+  expect(stored().lastBackup).toBe(D)
+})
+
+test('delete all asks first', async () => {
+  const user = await me()
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await press(user, 'Delete all data')
+  expect(stored().profile).not.toBeNull()
+  confirm.mockReturnValue(true)
+  await press(user, 'Delete all data')
+  expect(stored().profile).toBeNull()
+  expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
+})
+
+test('food page shows numbers for adults and none under 18', async () => {
+  const user = await me()
+  await press(user, /Food and supplements/)
+  expect(screen.getByText('128–160 g')).toBeTruthy()
+  expect(screen.getByText('about 2,650 kcal')).toBeTruthy()
+  expect(screen.getByText(/Ask a doctor first/)).toBeTruthy()
+})
+test('food page under 18', async () => {
+  const user = await me(climberData({ profile: { ...strongClimber, birthday: '2010-01-01' } }))
+  await press(user, /Food and supplements/)
+  expect(screen.queryByText(/kcal|\d g$/)).toBeNull()
+  expect(screen.getByText(/not shown under 18/)).toBeTruthy()
+})

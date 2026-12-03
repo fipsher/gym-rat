@@ -141,3 +141,8 @@ a.quiet { text-decoration: none; }
 
 .chart { display: block; width: 100%; margin-top: 6px; fill: var(--green); }
 .chart polyline { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linejoin: round; }
+
+.rows .link { width: 100%; min-height: 48px; font-weight: 600; }
+.link span { font-size: 24px; color: #7d8a83; }
+.box .big { font-size: 26px; font-weight: 700; }
+.credits a { display: block; min-height: 44px; padding: 10px 0; color: var(--green); overflow-wrap: anywhere; }
