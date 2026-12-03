@@ -5,7 +5,7 @@ import { firstValue, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import { isEligible } from './select'
-import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WeekDays } from './types'
+import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WeekDays } from './types'
 
 export interface Item {
   /** In the day's list of places. */ index: number
@@ -86,6 +86,15 @@ export function todaysWorkout(d: Data, date: string): View {
 }
 /** A later day assumes that training goes on until then, so it shows only a break there has already been. */
 export const previewWorkout = (d: Data, day: number, date: string, today: string) => view(d, newDraft(d, day, date), date, today)
+
+/** What a list of exercises trains most: a set counts 1 for main muscles and half for the others. */
+export function dayMuscles(items: Pick<Item, 'ex' | 'sets'>[]): { mostly: Muscle[]; also: Muscle[] } {
+  const score = new Map<Muscle, number>()
+  const add = (muscles: readonly Muscle[], n: number) => muscles.forEach(m => score.set(m, (score.get(m) ?? 0) + n))
+  for (const { ex, sets } of items) { add(ex.primary, sets); add(ex.secondary, sets / 2) }
+  const order = [...score].sort((a, b) => b[1] - a[1]).map(([m]) => m)
+  return { mostly: order.slice(0, 3), also: order.slice(3, 5) }
+}
 
 /** Applies a change to the workout in progress, beginning it if needed. */
 const edit = (d: Data, date: string, fn: (draft: Draft) => Draft): Data => ({ ...d, undo: null, draft: fn(current(d, date)) })

@@ -74,6 +74,7 @@ export const en = {
   },
 
   today: {
+    mostly: (muscles: string) => `Mostly: ${muscles}`, also: (muscles: string) => `Also: ${muscles}`,
     dayOf: (n: number, of: number) => `Day ${n} of ${of}`,
     progress: (done: number, of: number) => `${done} of ${of} done. Tap an exercise to open it.`,
     cardio: 'First: 5 minutes of easy cardio',

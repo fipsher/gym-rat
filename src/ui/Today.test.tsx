@@ -179,3 +179,11 @@ test('a chest day with a painful shoulder says it was adjusted', () => {
   openApp(climberData())
   expect(screen.queryByText(/Adjusted/)).toBeNull()
 })
+
+test('the day says what it trains, also for the next workout', async () => {
+  const { user } = openApp(climberData())
+  expect(screen.getByText(/^Mostly: .*chest/)).toBeTruthy()
+  expect(screen.getByText(/^Also: /)).toBeTruthy()
+  await press(user, 'Mark Bench press as done'); await press(user, 'Finish workout')
+  expect(screen.getByText(/^Mostly: .*back/)).toBeTruthy()
+})

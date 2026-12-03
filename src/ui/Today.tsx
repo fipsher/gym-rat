@@ -4,7 +4,7 @@ import { doneOn, nextDay } from '../core/schedule'
 import { extrasDue } from '../core/select'
 import type { Data } from '../core/types'
 import {
-  acceptExtras, acceptHarder, declineExtras, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  acceptExtras, acceptHarder, dayMuscles, declineExtras, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -46,6 +46,7 @@ export function Today() {
       {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
+      <DaySummary items={next.items} />
       <Preview items={next.items} />
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
@@ -60,6 +61,7 @@ export function Today() {
   return <main className="page" key="list">
     <Heading>{dayName(day, grip)}</Heading>
     {turn > 0 && days.length > 1 && <p className="muted">{t.today.dayOf(turn, days.length)}</p>}
+    <DaySummary items={items} />
     <p className="muted">{t.today.progress(items.filter(i => i.done).length, items.length)}</p>
     {draft && draft.date < date && <div className="tip">
       <p>{t.today.unfinished(format(draft.date, 'day'))}</p>
@@ -96,6 +98,17 @@ function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): v
     </button>
     <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>
   </div>
+}
+
+/** What the day trains, in two short lines. */
+export function DaySummary({ items }: { items: Item[] }) {
+  const { t } = useT()
+  const { mostly, also } = dayMuscles(items)
+  const names = (muscles: typeof mostly) => muscles.map(m => t.muscle[m]).join(', ')
+  return <>
+    {mostly.length > 0 && <p className="muted">{t.today.mostly(names(mostly))}</p>}
+    {also.length > 0 && <p className="muted">{t.today.also(names(also))}</p>}
+  </>
 }
 
 /** Read-only list of exercises, also used by the calendar. */

@@ -74,6 +74,7 @@ export const uk: Strings = {
   },
 
   today: {
+    mostly: muscles => `Переважно: ${muscles}`, also: muscles => `Також: ${muscles}`,
     dayOf: (n, of) => `День ${n} з ${of}`,
     progress: (done, of) => `Виконано ${done} з ${of}. Торкніться вправи, щоб відкрити.`,
     cardio: 'Спершу: 5 хвилин легкого кардіо',

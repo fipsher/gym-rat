@@ -9,7 +9,7 @@ import { draftOn, previewWorkout, saveWeek, todaysWorkout } from '../core/workou
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, useToday } from './common'
-import { Preview } from './Today'
+import { DaySummary, Preview } from './Today'
 import { WeekGrid } from './WeekGrid'
 
 const firstOf = (date: string) => `${date.slice(0, 7)}-01`
@@ -103,6 +103,7 @@ export function Calendar() {
         {done.map((s, i) => <p key={i}><b>{t.activity.gym}: {doneName(s)}</b><span className="muted">✓ {t.calendar.done}</span></p>)}
         {!done.length && plans.includes('gym') && <p><b>{t.activity.gym}{name && `: ${name}`}</b>{status === 'missed' && <span className="muted">{t.calendar.missed}</span>}</p>}
       </div>
+      {upcoming && <DaySummary items={upcoming.items} />}
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}
       {done.map((s, i) => <Preview key={i} items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />)}

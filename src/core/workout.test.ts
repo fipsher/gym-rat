@@ -6,7 +6,7 @@ import { shapeGlutes, strongClimber } from './fixtures'
 import { nextDay, toggleActivity } from './schedule'
 import type { Data, DraftItem, Profile, Target, WeekDays } from './types'
 import * as w from './workout'
-import { acceptExtras, acceptHarder, declineExtras, finish, optionsFor, previewWorkout, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
+import { acceptExtras, acceptHarder, dayMuscles, declineExtras, finish, optionsFor, previewWorkout, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
 
 const D = '2026-12-03'
 const fresh = (p: Profile = strongClimber, n = 2): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, n, [], D) })
@@ -295,3 +295,20 @@ test('a changed week replaces a begun workout with nothing ticked', () =>
 
 test('a change of goals keeps the number of days from the calendar', () =>
   expect(updateProfile(saveWeek(fresh(), gym(0, 2, 4), '2026-12-07', D), shapeGlutes, D).plan!.days.map(x => x.theme)).toEqual(['legsCore', 'backArms', 'glutes']))
+
+test('the day summary ranks muscles by sets', () => {
+  const legs = fresh(shapeGlutes)
+  // Glutes 15; back of thighs 3 + 4 × 1.5 = 9; front 2 × 3 + 1.5 = 7.5; inner thighs and lower back 3 each.
+  expect(dayMuscles(todaysWorkout(legs, D).items)).toEqual({ mostly: ['gluteal', 'hamstring', 'quadriceps'], also: ['adductor', 'lower-back'] })
+  const chest = dayMuscles(todaysWorkout(fresh(), D).items).mostly
+  expect([...chest].sort()).toEqual(['chest', 'front-deltoids', 'triceps'])
+  const [calf] = todaysWorkout(fresh({ ...shapeGlutes, focus: ['legs'] }), D).items.filter(i => i.ex.id === 'standing-calf-raise')
+  expect(dayMuscles([calf])).toEqual({ mostly: ['calves'], also: [] })
+})
+
+test('the day summary changes with a swap', () => {
+  const muscles = (d: Data) => dayMuscles(todaysWorkout(d, D).items)
+  const d = fresh(shapeGlutes)
+  expect(muscles(d).also).not.toContain('calves')
+  expect(muscles(swapToday(d, 'squat', 'seated-leg-curl')).also).toContain('calves') // a leg curl works them a little
+})

@@ -132,3 +132,11 @@ test('a finished day keeps the name it had, also when the grip work was left out
   await press(user, 'Tuesday 1 December: Gym, done')
   expect(screen.getByText('Gym: Back, legs & grip')).toBeTruthy()
 })
+
+test('an upcoming gym day says what it trains, a day without gym does not', async () => {
+  const user = await calendar()
+  await press(user, /^Friday 4 December/)
+  expect(screen.getByText(/^Mostly: .*chest/)).toBeTruthy()
+  await press(user, /^Saturday 5 December/)
+  expect(screen.queryByText(/^Mostly/)).toBeNull()
+})
