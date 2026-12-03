@@ -40,6 +40,19 @@ export type Letter = 'A' | 'B'
 export type Slot = 'legs' | 'push' | 'pull' | 'focus1' | 'focus2' | 'core'
 export type Workout = Record<Slot, string | null>
 export interface Plan { A: Workout; B: Workout; /** Date extras were last chosen or declined. */ extrasSince: string }
+/** A place in a training day; its candidates are in days.ts. */
+export type Place =
+  | 'squat' | 'hip' | 'hinge' | 'oneLeg' | 'glute' | 'legPress' | 'legCurl' | 'calves' | 'chest' | 'incline' | 'chestMore' | 'shoulders' | 'side' | 'rear'
+  | 'pulldown' | 'pullUp' | 'row' | 'rowMore' | 'biceps' | 'hammer' | 'triceps' | 'tricepsMore' | 'grip' | 'gripMore' | 'core' | 'hangingCore'
+export type Theme =
+  | 'fullBody' | 'legsGlutes' | 'legsCore' | 'glutes' | 'backArms' | 'backLegs' | 'back' | 'backUpper'
+  | 'chest' | 'chestShoulders' | 'chestShouldersArms' | 'shouldersArms' | 'upperBody'
+/** A and B are the two workouts of version 1. */
+export type DayName = Theme | 'A' | 'B'
+/** filled: from the fill list, because nothing in the place's own list was suitable. */
+export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true }
+export interface TrainingDay { theme: Theme; items: PlanItem[] }
+export interface DayPlan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string }
 export type Feedback = 'easy' | 'good' | 'hard'
 export interface Target { value: number; good: number; hard: number; sessions: number; last: string }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
