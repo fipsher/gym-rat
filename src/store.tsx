@@ -17,6 +17,8 @@ export function saveData(d: Data): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch { return false }
 }
 
+export const clearData = () => localStorage.removeItem(KEY)
+
 export const backupFile = (d: Data, date: string) =>
   new File([JSON.stringify({ ...d, undo: null })], `gym-rat-${date}.json`, { type: 'application/json' })
 

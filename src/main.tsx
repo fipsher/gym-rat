@@ -1,3 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import './app.css'
+import { App } from './ui/App'
 
-createRoot(document.getElementById('root')!).render(<h1>Gym Rat</h1>)
+createRoot(document.getElementById('root')!).render(<App />)

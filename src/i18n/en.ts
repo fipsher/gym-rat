@@ -4,7 +4,7 @@ export const en = {
   tabs: { today: 'Today', calendar: 'Calendar', progress: 'Progress', me: 'Me' },
   back: 'Back', next: 'Next', cancel: 'Cancel', save: 'Save', close: 'Close', yes: 'Yes',
   kg: 'kg', cm: 'cm', secondsShort: 's', repsShort: 'reps',
-  saveFailed: 'Your changes are not being saved. Free up space on this phone, then tap anything to try again. Make a backup in Me before closing the app.',
+  saveFailed: 'Your changes are not being saved. Free up space on this phone, then make any change to try again. Make a backup in Me before closing the app.',
 
   activity: { gym: 'Gym', climbing: 'Climbing', dance: 'Dance', sport: 'Other sport' } as Record<Activity, string>,
   focus: { upper: 'Upper body', climbing: 'Climbing', glutes: 'Glutes', back: 'Back', arms: 'Arms', legs: 'Legs', core: 'Core', allRound: 'All-round' } as Record<Focus, string>,

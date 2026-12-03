@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react'
+import { emptyData } from '../core/data'
+import { detectLanguage, useT } from '../i18n'
+import { DataProvider, loadData, useData } from '../store'
+import type { Tab } from './common'
+import { Install, shouldInstallFirst } from './Install'
+import { Recovery } from './Recovery'
+import { Setup } from './Setup'
+
+const TABS: Tab[] = ['today', 'calendar', 'progress', 'me']
+
+export function App() {
+  const [loaded, setLoaded] = useState(loadData)
+  return <DataProvider key={loaded.status} initial={loaded.status === 'ok' ? loaded.data : emptyData(detectLanguage())}>
+    {loaded.status === 'unreadable' ? <Recovery raw={loaded.raw} onFixed={() => setLoaded(loadData())} /> : <Shell />}
+  </DataProvider>
+}
+
+function Shell() {
+  const { t, lang } = useT()
+  const { data, saveFailed } = useData()
+  const [tab, setTab] = useState<Tab>('today')
+  const [skipInstall, setSkipInstall] = useState(false)
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+
+  const error = saveFailed && <p className="save-error" role="alert">{t.saveFailed}</p>
+  if (!data.profile && !skipInstall && shouldInstallFirst()) return <Install onSkip={() => setSkipInstall(true)} />
+  if (!data.profile) return <>{error}<Setup onDone={() => setTab('calendar')} /></>
+  return <>
+    {error}
+    <main className="page" key={tab} />
+    <nav className="tabs">{TABS.map(x =>
+      <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => setTab(x)}>{t.tabs[x]}</button>)}</nav>
+  </>
+}
