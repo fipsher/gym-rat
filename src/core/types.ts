@@ -1,6 +1,6 @@
 import type { Recording } from './garmin'
 
-export type Kind ='B' | 'D' | 'M' | 'W' | 'H' // barbell, dumbbell, machine, bodyweight, hold
+export type Kind = 'B' | 'D' | 'M' | 'W' | 'H' // barbell, dumbbell, machine, bodyweight, hold
 export type Pain = 'knee' | 'lowerBack' | 'shoulder' | 'elbow' | 'wrist' | 'fingers'
 export type Tag = 'legs' | 'glutes' | 'back' | 'push' | 'pull' | 'grip' | 'upper' | 'arms' | 'core' | 'climbing'
 export type Focus = 'upper' | 'climbing' | 'glutes' | 'back' | 'arms' | 'legs' | 'core' | 'allRound'

@@ -244,6 +244,7 @@ test('a new working key keeps the answered day', async () => {
   mount()
   expect(await act(() => g.connect('k'))).toBeNull()
   expect(saved()?.answered).toBe('2026-12-02')
+  expect(saved()?.days).toMatchObject(OLD_DAYS)
 })
 
 test('a full reset also clears the error', async () => {

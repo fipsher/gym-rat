@@ -134,7 +134,7 @@ export function GarminProvider({ children }: { children: ReactNode }) {
     try {
       const to = today()
       const days = await fetchDays(c, addDays(to, -30), to)
-      commit({ key, token: c.token, days: mergeDays({}, days, to), fetched: Date.now(), answered: latest.current?.answered })
+      commit({ key, token: c.token, days: mergeDays(latest.current?.days ?? {}, days, to), fetched: Date.now(), answered: latest.current?.answered })
       setError(null)
       return null
     } catch (e) { return e as GarminError }

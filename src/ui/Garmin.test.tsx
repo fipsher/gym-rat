@@ -89,7 +89,6 @@ async function progress(data = climberData()) {
   return user
 }
 const chart = (name: string) => screen.getByRole('img', { name: `${name} in December 2026` })
-const lineD = (svg: Element) => svg.querySelector('path.line')!.getAttribute('d')!
 const clickAt = (svg: Element, x: number) => {
   svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 82, right: 300, bottom: 82, x: 0, y: 0, toJSON() {} })
   fireEvent.click(svg, { clientX: x })
@@ -118,8 +117,8 @@ test('a day without HRV says so and breaks the line; click and arrows pick a day
   connected({ '2026-12-01': { hrv: 50 }, '2026-12-02': { sleepMin: 420 }, '2026-12-03': DEC })
   const user = await progress()
   const hrv = chart('HRV')
-  expect(lineD(hrv).match(/M/g)).toHaveLength(2)
-  expect(lineD(hrv)).toMatch(/^M[\d. ]+h0M/) // the lone day 1 is a zero-length segment, drawn as a dot by the round cap
+  expect(hrv.querySelector('path.line')).toBeNull() // days 1 and 3 are alone: no line, a dot each
+  expect(hrv.querySelectorAll('circle[r="3"]')).toHaveLength(2)
   clickAt(hrv, 6 + 1.5 * (288 / 31)) // day 2
   const panel = screen.getByRole('heading', { name: 'Wednesday 2 December' }).parentElement!
   expect(within(panel).getByText('7 h')).toBeTruthy()
@@ -330,5 +329,5 @@ test('Make it easier cuts a set; Back to planned restores it', async () => {
 test('the offer renders in Ukrainian', async () => {
   garmin(); connected({ '2026-12-03': POOR_DAY })
   await today(climberData({ language: 'uk' }))
-  expect(screen.getByText(/^Короткий сон, низький HRV і низький Body Battery\. /)).toBeTruthy()
+  expect(screen.getByText(/^Короткий сон, низький HRV і низький заряд Body Battery\. /)).toBeTruthy()
 })
