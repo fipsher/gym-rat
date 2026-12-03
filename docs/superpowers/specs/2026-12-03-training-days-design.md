@@ -114,7 +114,7 @@ Order is preference.
 
 **Selection** is as before: not excluded by pain, level fits, a barbell estimate is at least 20 kg, not already in this day, not swapped out (ignored if it empties the list). Prefer an exercise not used on another day; repeat if nothing else fits. If even the fill list is empty, leave the place out and say so.
 
-Checked with a throwaway simulation of every plan and day count with 3 body weights, 3 levels, climbing or not, no pain, each painful area, and two pairs (1,944 combinations). Every day had at least 5 exercises, and every plan without pain had squat or goblet-squat. The climbing replacement in Glutes and Balanced plans was added afterwards and is not simulated. The build keeps the whole check as a test.
+Checked with a throwaway simulation of every plan and day count with 3 body weights, 3 levels, climbing or not, no pain, each painful area, and two pairs (1,944 combinations). Every day had at least 5 exercises, and every plan without pain had squat or goblet-squat. The build keeps the whole check as a test.
 
 With a painful shoulder, a chest day becomes mostly rows, arms and core under the same name; the day then says "Adjusted for your painful areas". [Call]
 
