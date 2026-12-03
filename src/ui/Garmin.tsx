@@ -75,7 +75,7 @@ export function GarminMonth() {
     const y = (v: number) => base - ((base - top) * (Math.min(v, hi + pad) - (lo - pad))) / (hi + pad - (lo - pad))
     const w = span / n
     let line = ''
-    vals.forEach((v, i) => { if (v !== undefined) line += `${vals[i - 1] === undefined ? 'M' : 'L'}${x(i + 1)} ${y(v)}` })
+    vals.forEach((v, i) => { if (v !== undefined) line += vals[i - 1] === undefined ? `M${x(i + 1)} ${y(v)}h0` : `L${x(i + 1)} ${y(v)}` }) // h0 + round cap: a lone day shows as a dot
     const name = g[title]
     return <div className="box" key={key}>
       <div className="gm-head"><h2>{name}</h2>{avg !== null && <span className="muted">{g.average(show(avg, unit))}</span>}</div>

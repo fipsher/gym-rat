@@ -156,7 +156,7 @@ a.quiet { text-decoration: none; }
 .gm-row b { text-align: right; }
 .gm-chart { display: block; width: 100%; margin-top: 4px; cursor: pointer; touch-action: manipulation; fill: var(--green); }
 .gm-chart:focus-visible { outline: 3px solid #2b7fff; outline-offset: 2px; }
-.gm-chart .line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; }
+.gm-chart .line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .gm-chart .gm-sel { fill: var(--soft); }
 .gm-chart .gm-band { fill: var(--green); opacity: .1; }
 .gm-chart .gm-base { stroke: var(--line); stroke-width: 1; }

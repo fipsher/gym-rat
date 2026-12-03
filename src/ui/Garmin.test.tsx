@@ -119,6 +119,7 @@ test('a day without HRV says so and breaks the line; click and arrows pick a day
   const user = await progress()
   const hrv = chart('HRV')
   expect(lineD(hrv).match(/M/g)).toHaveLength(2)
+  expect(lineD(hrv)).toMatch(/^M[\d. ]+h0M/) // the lone day 1 is a zero-length segment, drawn as a dot by the round cap
   clickAt(hrv, 6 + 1.5 * (288 / 31)) // day 2
   const panel = screen.getByRole('heading', { name: 'Wednesday 2 December' }).parentElement!
   expect(within(panel).getByText('7 h')).toBeTruthy()
