@@ -2,7 +2,7 @@
 
 A gym coach that runs in the browser and installs on an iPhone. It builds each workout from your goal, your week and what hurts, says what weight to use and why, and adjusts as you report how it felt. English and Ukrainian. Works offline, except the coach videos.
 
-There is no server and no account. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup).
+The app has no account of its own. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup). The optional Garmin connection goes through a small Worker that stores nothing (see Garmin proxy below).
 
 The advice is general. It is not from a doctor or a personal trainer.
 
@@ -30,7 +30,7 @@ Every push to `main` runs the tests, builds, and publishes to GitHub Pages: http
 
 ## Garmin proxy
 
-The Worker in `worker/` passes Garmin requests through and stores nothing. The owner deploys it with `npx wrangler deploy`; its address is `PROXY` in `src/garmin.tsx`. The Garmin key stays on the phone and is not in backups.
+The Worker in `worker/` passes Garmin requests through and stores nothing. The owner deploys it with `npx wrangler deploy`; its address is `PROXY` in `src/garmin.tsx`. The owner's Garmin Personal API key stays on the phone; it goes through the Worker to Garmin only to get a token, is stored nowhere else, and is not in backups.
 
 ## Licences
 
