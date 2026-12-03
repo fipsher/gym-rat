@@ -1,6 +1,6 @@
 import { ACTIVITIES } from './data'
 import { addDays, weekday } from './dates'
-import type { Activity, Data, Letter, Tag, WeekDays } from './types'
+import type { Activity, Data, Tag, WeekDays } from './types'
 
 export function activitiesOn(d: Data, date: string): Activity[] {
   if (d.days[date]) return d.days[date]
@@ -11,15 +11,23 @@ export function activitiesOn(d: Data, date: string): Activity[] {
 const hasGym = (d: Data, date: string) => activitiesOn(d, date).includes('gym')
 export const doneOn = (d: Data, date: string) => d.sessions.some(s => s.date === date)
 
-export const nextLetter = (d: Data): Letter => (d.sessions.at(-1)?.letter === 'A' ? 'B' : 'A')
+/** Index in the plan. After a rebuild without the last theme: the first day that repeats no main lift. */
+export function nextDay(d: Data): number {
+  const last = d.sessions.at(-1)
+  if (!last) return 0
+  const { days } = d.plan!
+  const at = days.findIndex(x => x.theme === last.day)
+  if (at >= 0) return (at + 1) % days.length
+  return Math.max(0, days.findIndex(x => !x.items.some(i => i.main && last.entries.some(e => e.id === i.id))))
+}
 
-/** The letter an upcoming gym day will get, if every gym day before it is done. */
-export function letterOn(d: Data, date: string, today: string): Letter | null {
+/** The training day an upcoming gym day will get, if every gym day before it is done. */
+export function dayOn(d: Data, date: string, today: string): number | null {
   const open = (x: string) => hasGym(d, x) && !(x === today && doneOn(d, x))
   if (date < today || !open(date)) return null
-  let letter = nextLetter(d)
-  for (let x = today; x < date; x = addDays(x, 1)) if (open(x)) letter = letter === 'A' ? 'B' : 'A'
-  return letter
+  let day = nextDay(d)
+  for (let x = today; x < date; x = addDays(x, 1)) if (open(x)) day = (day + 1) % d.plan!.days.length
+  return day
 }
 
 export function dayStatus(d: Data, date: string, today: string): 'done' | 'missed' | 'planned' | 'none' {

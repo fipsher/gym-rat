@@ -1,6 +1,6 @@
 import { byId } from './catalogue'
-import { isEligible } from './select'
-import type { DayName, DayPlan, Place, PlanItem, Profile, Theme, Week } from './types'
+import { hurts, isEligible } from './select'
+import type { DayName, Place, Plan, PlanItem, Profile, Theme, Week } from './types'
 
 const words = <T extends string>(s: string) => s.split(' ') as T[]
 
@@ -84,10 +84,13 @@ function suitable(p: Profile, own: string[], fill: string[], taken: (string | nu
   return [wanted(own), wanted(fill), fit(own), fit(fill)].find(list => list.length) ?? []
 }
 
-const item = (place: Place, main: boolean, id: string | undefined): PlanItem =>
-  ({ place, main, id: id ?? null, ...(id && !candidates[place].includes(id) && { filled: true as const }) })
+/** Puts an exercise in a place, and marks it if it is not one of the place's own. */
+export function fillPlace(item: PlanItem, id: string | undefined): PlanItem {
+  const { filled: _, ...rest } = item
+  return { ...rest, id: id ?? null, ...(id && !candidates[item.place].includes(id) && { filled: true as const }) }
+}
 
-export function buildDays(p: Profile, gymDays: number, swappedOut: string[], date: string): DayPlan {
+export function buildPlan(p: Profile, gymDays: number, swappedOut: string[], date: string): Plan {
   const used: (string | null)[] = []
   const days = plans[planKind(p)][gymDays - 1].map(theme => {
     const { main, extra, fill } = themes[theme]
@@ -95,7 +98,7 @@ export function buildDays(p: Profile, gymDays: number, swappedOut: string[], dat
     for (const [i, wanted] of [...main, ...extra].entries()) {
       const place = placeFor(p, theme, wanted)
       const fit = suitable(p, candidates[place], fill, items.map(x => x.id), swappedOut, date)
-      items.push(item(place, i < main.length, fit.find(id => !used.includes(id)) ?? fit[0]))
+      items.push(fillPlace({ place, main: i < main.length, id: null }, fit.find(id => !used.includes(id)) ?? fit[0]))
     }
     used.push(...items.map(x => x.id))
     return { theme, items }
@@ -105,27 +108,29 @@ export function buildDays(p: Profile, gymDays: number, swappedOut: string[], dat
 
 const fillOf = (name: DayName) => (name === 'A' || name === 'B' ? fillBoth : themes[name].fill)
 
-export const swapChoices = (p: Profile, name: DayName, items: PlanItem[], index: number, swappedOut: string[], date: string): string[] =>
+export const swapOptions = (p: Profile, name: DayName, items: PlanItem[], index: number, swappedOut: string[], date: string): string[] =>
   suitable(p, candidates[items[index].place], fillOf(name), items.map(i => i.id), swappedOut, date)
 
 /** Moves extras on to their next exercise; main lifts stay. */
-export function refreshDayExtras(p: Profile, plan: DayPlan, swappedOut: string[], date: string): DayPlan {
+export function refreshExtras(p: Profile, plan: Plan, swappedOut: string[], date: string): Plan {
   const days = plan.days.map(d => ({ ...d, items: d.items.map(i => (i.main ? i : { ...i, id: null as string | null })) }))
   for (const [n, d] of days.entries()) for (const [i, { place, main }] of d.items.entries()) if (!main) {
     const list = candidates[place]
     const at = list.indexOf(plan.days[n].items[i].id ?? '') + 1
     const fit = suitable(p, [...list.slice(at), ...list.slice(0, at)], themes[d.theme].fill, d.items.map(x => x.id), swappedOut, date)
     const recent = [...plan.days[n].items, ...days.filter(x => x !== d).flatMap(x => x.items)].map(x => x.id)
-    d.items[i] = item(place, false, fit.find(id => !recent.includes(id)) ?? fit[0])
+    d.items[i] = fillPlace(d.items[i], fit.find(id => !recent.includes(id)) ?? fit[0])
   }
   return { days, extrasSince: date }
 }
 
 /** Lifts whose usual weight setup asks for: level does not matter, pain does. */
-export const liftsToAsk = (p: Profile): string[] =>
+export const mainLiftsToAsk = (p: Profile): string[] =>
   ([planKind(p) === 'glutes' ? ['squat', 'hip', 'row'] : ['squat', 'chest', 'row']] as Place[][])[0].reduce<string[]>((lifts, place) => {
-    const id = candidates[place].find(x => !lifts.includes(x) && byId[x].kind !== 'W' && !byId[x].avoid.some(a => p.pain.includes(a)))
+    const id = candidates[place].find(x => !lifts.includes(x) && byId[x].kind !== 'W' && !hurts(p, byId[x]))
     return id ? [...lifts, id] : lifts
   }, [])
 
 export const placeOf = (id: string): Place => PLACES.find(place => candidates[place].includes(id)) ?? 'core'
+
+export const hasGrip = (ids: (string | null)[]) => ids.some(id => id && [...candidates.grip, ...candidates.gripMore].includes(id))

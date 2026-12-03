@@ -36,10 +36,6 @@ export interface Profile {
   known: Record<string, number>
 }
 
-export type Letter = 'A' | 'B'
-export type Slot = 'legs' | 'push' | 'pull' | 'focus1' | 'focus2' | 'core'
-export type Workout = Record<Slot, string | null>
-export interface Plan { A: Workout; B: Workout; /** Date extras were last chosen or declined. */ extrasSince: string }
 /** A place in a training day; its candidates are in days.ts. */
 export type Place =
   | 'squat' | 'hip' | 'hinge' | 'oneLeg' | 'glute' | 'legPress' | 'legCurl' | 'calves' | 'chest' | 'incline' | 'chestMore' | 'shoulders' | 'side' | 'rear'
@@ -49,10 +45,13 @@ export type Theme =
   | 'chest' | 'chestShoulders' | 'chestShouldersArms' | 'shouldersArms' | 'upperBody'
 /** A and B are the two workouts of version 1. */
 export type DayName = Theme | 'A' | 'B'
-/** filled: from the fill list, because nothing in the place's own list was suitable. */
-export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true }
+/**
+ * filled: from the fill list, because nothing in the place's own list was suitable.
+ * sets: fixed count of a workout begun in version 1.
+ */
+export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number }
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
-export interface DayPlan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string }
+export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string }
 export type Feedback = 'easy' | 'good' | 'hard'
 export interface Target { value: number; good: number; hard: number; sessions: number; last: string }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
@@ -61,15 +60,19 @@ export interface Week { from: string; days: WeekDays }
 
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
 export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback }
-export interface Session { date: string; letter: Letter; entries: Entry[] }
+export interface Session { date: string; day: DayName; entries: Entry[] }
 export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
-export interface Draft { /** Day it was begun. */ date: string; letter: Letter; short: boolean; profile: Profile; workout: Workout; items: Partial<Record<Slot, DraftItem>> }
+export interface Draft {
+  /** Day it was begun. */ date: string
+  day: DayName; short: boolean; profile: Profile; workout: PlanItem[]
+  /** By index in workout. */ items: Partial<Record<string, DraftItem>>
+}
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
 export interface Notice { kind: 'easier' | 'offerHarder'; from: string; to: string }
 
 export interface Data {
-  version: 1
+  version: 2
   language: 'en' | 'uk'
   profile: Profile | null
   plan: Plan | null

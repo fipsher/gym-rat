@@ -1,40 +1,39 @@
 import { expect, test } from 'vitest'
 import { byId } from './catalogue'
-import { LETTERS, SLOTS } from './data'
+import { buildPlan } from './days'
 import { firstValue, parseWeight, repsFor, roundDown, setsFor, stepDown, stepUp, targetKey, warmUp } from './dose'
 import { shapeGlutes, strongClimber } from './fixtures'
-import { buildPlan } from './select'
 import type { Profile, Tag, Target } from './types'
 
 const D = '2026-12-03'
 const at = (value: number, last = D): Target => ({ value, good: 0, hard: 0, sessions: 5, last })
 
+const sets = (p: Profile, id: string, main: boolean, fixed?: number) => setsFor(p, { place: 'core', main, id, ...(fixed && { sets: fixed }) }, byId[id])
+
 test('sets', () => {
-  expect(setsFor(strongClimber, 'push', byId['bench-press'])).toBe(3)
-  expect(setsFor(strongClimber, 'legs', byId['squat'])).toBe(2)
-  expect(setsFor(strongClimber, 'focus1', byId['dead-hang'])).toBe(3)
-  expect(setsFor(strongClimber, 'core', byId['plank'])).toBe(2)
+  expect([sets(strongClimber, 'bench-press', true), sets(strongClimber, 'squat', true)]).toEqual([3, 3])
+  expect([sets(strongClimber, 'dead-hang', false), sets(strongClimber, 'pallof-press', false)]).toEqual([3, 2])
   const all: Profile = { ...strongClimber, focus: ['allRound'] }
-  expect([setsFor(all, 'legs', byId['squat']), setsFor(all, 'focus1', byId['lateral-raise'])]).toEqual([3, 2])
+  expect([sets(all, 'squat', true), sets(all, 'lateral-raise', false)]).toEqual([3, 2])
+  expect(sets(strongClimber, 'squat', true, 2)).toBe(2)
 })
 
-test.each([['strongClimber', strongClimber], ['shapeGlutes', shapeGlutes]])('at least 60%% of sets serve the focus: %s', (_, p) => {
+test.each([['strongClimber', strongClimber], ['shapeGlutes', shapeGlutes]])('at least 60%% of sets serve the goals: %s', (_, p) => {
   let serving = 0, total = 0
-  const plan = buildPlan(p, [], D)
-  for (const l of LETTERS) for (const s of SLOTS) {
-    const ex = byId[plan[l][s]!]
-    const sets = setsFor(p, s, ex)
-    total += sets
-    if (ex.tags.some(t => (p.focus as Tag[]).includes(t))) serving += sets
+  for (const i of buildPlan(p, 2, [], D).days.flatMap(d => d.items)) {
+    const ex = byId[i.id!]
+    const n = setsFor(p, i, ex)
+    total += n
+    if (ex.tags.some(t => (p.focus as Tag[]).includes(t))) serving += n
   }
   expect(serving / total).toBeGreaterThanOrEqual(0.6)
 })
 
 test('reps', () => {
-  const reps = (p: Profile) => [repsFor(p, 'push', byId['bench-press']), repsFor(p, 'focus1', byId['lateral-raise']), repsFor(p, 'core', byId['pallof-press'])]
+  const reps = (p: Profile) => [repsFor(p, true, byId['bench-press']), repsFor(p, false, byId['lateral-raise']), repsFor(p, false, byId['pallof-press'])]
   expect(reps(strongClimber)).toEqual([6, 10, 10])
   expect(reps(shapeGlutes)).toEqual([10, 12, 12])
-  for (const id of ['push-up', 'plank', 'farmer-carry']) expect(repsFor(strongClimber, 'focus1', byId[id])).toBe(0)
+  for (const id of ['push-up', 'plank', 'farmer-carry']) expect(repsFor(strongClimber, false, byId[id])).toBe(0)
 })
 
 test('target keys', () => {
@@ -86,14 +85,14 @@ test('steps from a typed in-between weight land on the next real one, and stop a
 })
 
 test('warm-up', () => {
-  const w = (kg: number) => warmUp(byId['bench-press'], 'push', kg).map(s => [s.reps, s.weight])
+  const w = (kg: number) => warmUp(byId['bench-press'], true, kg).map(s => [s.reps, s.weight])
   expect(w(42.5)).toEqual([[8, 22.5], [5, 32.5]])
   expect(w(60)).toEqual([[8, 25], [5, 35], [3, 47.5]])
   expect(w(25)).toEqual([[8, 20]])
   expect(w(20)).toEqual([])
-  expect(warmUp(byId['seated-row'], 'focus2', 40)).toEqual([])
-  expect(warmUp(byId['assisted-pull-up'], 'pull', 40)).toEqual([])
-  expect(warmUp(byId['push-up'], 'push', 15)).toEqual([])
+  expect(warmUp(byId['seated-row'], false, 40)).toEqual([])
+  expect(warmUp(byId['assisted-pull-up'], true, 40)).toEqual([])
+  expect(warmUp(byId['push-up'], true, 15)).toEqual([])
 })
 
 test('typed weight', () => {

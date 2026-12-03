@@ -1,23 +1,19 @@
 import { rawFirstWeight } from './select'
-import type { Exercise, Profile, Slot, Tag, Target } from './types'
+import type { Exercise, PlanItem, Profile, Tag, Target } from './types'
 
 /** farmer-carry is always this long; only its weight progresses. */
 export const CARRY_SECONDS = 30
 
-const isMain = (slot: Slot) => slot === 'legs' || slot === 'push' || slot === 'pull'
 export const isLoaded = (ex: Exercise) => ex.kind === 'B' || ex.kind === 'D' || ex.kind === 'M'
 /** The number is help in kg, so less is harder. */
 export const isHelp = (ex: Exercise) => ex.id === 'assisted-pull-up'
 
-export function setsFor(p: Profile, slot: Slot, ex: Exercise): number {
-  if (p.focus.includes('allRound')) return isMain(slot) ? 3 : 2
-  if (slot === 'focus1' || slot === 'focus2') return 3
-  return isMain(slot) && ex.tags.some(t => (p.focus as Tag[]).includes(t)) ? 3 : 2
-}
+export const setsFor = (p: Profile, item: PlanItem, ex: Exercise): number =>
+  item.sets ?? (item.main || ex.tags.some(t => (p.focus as Tag[]).includes(t)) ? 3 : 2)
 
-export function repsFor(p: Profile, slot: Slot, ex: Exercise): number {
+export function repsFor(p: Profile, main: boolean, ex: Exercise): number {
   if (!isLoaded(ex) || ex.id === 'farmer-carry') return 0
-  if (isMain(slot)) return p.style === 'stronger' ? 6 : 10
+  if (main) return p.style === 'stronger' ? 6 : 10
   return p.style === 'stronger' ? 10 : 12
 }
 
@@ -64,8 +60,8 @@ export function firstValue(p: Profile, ex: Exercise, reps: number, targets: Reco
   return roundDown(ex, p.known[ex.id] ? p.known[ex.id] * 0.9 : rawFirstWeight(p, ex, date))
 }
 
-export function warmUp(ex: Exercise, slot: Slot, weight: number): { reps: number; weight: number }[] {
-  if (!isMain(slot) || !isLoaded(ex) || isHelp(ex)) return []
+export function warmUp(ex: Exercise, main: boolean, weight: number): { reps: number; weight: number }[] {
+  if (!main || !isLoaded(ex) || isHelp(ex)) return []
   const sets = weight < 60 ? [[0.5, 8], [0.75, 5]] : [[0.4, 8], [0.6, 5], [0.8, 3]]
   return sets.map(([part, reps]) => ({ reps, weight: roundNearest(ex, weight * part) }))
     .filter((s, i, all) => s.weight < weight && s.weight !== all[i - 1]?.weight)
