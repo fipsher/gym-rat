@@ -54,8 +54,8 @@ export function useT() {
     t: strings[lang], lang,
     ex: (id: string) => textFor(lang, id),
     dayName,
-    /** "Legs & glutes · Back & arms" */
-    planNames: (p: Profile, plan: Plan) => plan.days.map(d => dayName(d.theme, gripDay(p, d.items))).join(' · '),
+    /** "Legs & glutes · Back & arms", broken only between days. */
+    planNames: (p: Profile, plan: Plan) => plan.days.map(d => dayName(d.theme, gripDay(p, d.items)).replaceAll(' ', '\u00a0')).join(' · '),
     num: (n: number) => formatNumber(lang, n),
     date: (d: string, style: DateStyle) => formatDate(lang, d, style),
     plural: (kind: Counted, n: number) => plural(lang, kind, n),
