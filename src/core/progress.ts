@@ -1,0 +1,57 @@
+import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
+import type { Exercise, Feedback, Target } from './types'
+
+export const easierOf: Record<string, string> = {
+  'pull-up': 'assisted-pull-up', 'push-up': 'incline-push-up', 'scapular-pull-up': 'dead-hang', 'hanging-knee-raise': 'plank',
+}
+export const harderOf: Record<string, string> = {
+  'incline-push-up': 'push-up', 'glute-bridge': 'hip-thrust', 'assisted-pull-up': 'pull-up',
+}
+
+/** Reps and holds only move inside these limits on their own; a typed value may be outside. */
+const limits = (ex: Exercise) =>
+  ex.kind === 'W' ? { low: ex.id === 'pull-up' ? 3 : 5, high: 15 }
+    : ex.kind === 'H' ? { low: 10, high: 60 } : { low: 0, high: Infinity }
+
+const harder = (ex: Exercise, v: number) =>
+  isHelp(ex) ? stepDown(ex, v) : v >= limits(ex).high ? v : stepUp(ex, v)
+
+const lighter = (ex: Exercise, v: number) =>
+  isHelp(ex) ? Math.max(stepUp(ex, v), roundNearest(ex, v * 1.05))
+    : v <= limits(ex).low ? v
+      : ex.kind === 'W' || ex.kind === 'H' ? stepDown(ex, v)
+        : Math.min(stepDown(ex, v), roundDown(ex, v * 0.95))
+
+/** Planned value after time off. A clock that moved backwards gives negative days, which is no break. */
+export function afterBreak(ex: Exercise, value: number, daysOff: number): { value: number; restart: boolean } {
+  const factor = daysOff >= 56 ? 0.7 : daysOff >= 28 ? 0.8 : daysOff >= 14 ? 0.9 : 1
+  if (factor === 1) return { value, restart: false }
+  const eased = isHelp(ex) ? roundNearest(ex, value / factor)
+    : Math.min(value, Math.max(limits(ex).low, roundDown(ex, value * factor)))
+  return { value: eased, restart: factor === 0.7 }
+}
+
+/** prev.value is the planned value, after any break reduction. */
+export function applyResult(
+  ex: Exercise, prev: Target, r: { value: number; changed: boolean; feedback?: Feedback },
+  ctx: { date: string; goodsNeeded: 2 | 3 },
+): { target: Target; event?: 'easier' | 'offerHarder' } {
+  const feedback = r.feedback ?? 'good'
+  const base = r.changed ? r.value : prev.value
+  const good = feedback === 'good' ? (r.changed ? 0 : prev.good) + 1 : 0
+  const hard = feedback === 'hard' ? (r.changed ? 0 : prev.hard) + 1 : 0
+  const next = (value: number, counts = { good: 0, hard: 0 }): Target =>
+    ({ value, ...counts, sessions: prev.sessions + 1, last: ctx.date })
+
+  if (feedback === 'easy' || good >= ctx.goodsNeeded) {
+    let value = harder(ex, base)
+    if (feedback === 'easy' && prev.sessions < 3) value = harder(ex, value)
+    const atTop = isHelp(ex) ? value === 0 : value === base
+    return { target: next(value), ...(atTop && harderOf[ex.id] ? { event: 'offerHarder' } : {}) }
+  }
+  if (hard >= 2) {
+    const value = lighter(ex, base)
+    return { target: next(value), ...(value === base && easierOf[ex.id] ? { event: 'easier' } : {}) }
+  }
+  return { target: next(base, { good, hard }) }
+}
