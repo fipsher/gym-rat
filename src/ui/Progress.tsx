@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import { byId } from '../core/catalogue'
+import { daysBetween } from '../core/dates'
+import { isHelp, parseWeight } from '../core/dose'
+import { seriesFor, type Series } from '../core/progress'
+import type { Measurement } from '../core/types'
+import { updateProfile } from '../core/workout'
+import { useT } from '../i18n'
+import { useData } from '../store'
+import { Heading, useToday } from './common'
+import { Errors, NumberField } from './ProfileFields'
+
+export function Progress() {
+  const { t, plural, num } = useT()
+  const { data } = useData()
+  const date = useToday()
+  const recent = data.sessions.filter(s => daysBetween(s.date, date) < 42).length
+  return <main className="page" key="progress">
+    <Heading>{t.tabs.progress}</Heading>
+    {data.sessions.length === 0 ? <p className="tip">{t.progress.none}</p>
+      : <div className="box rows"><p>{t.progress.lastWeeks}<b>{num(recent)} {plural('workouts', recent)}</b></p></div>}
+    {seriesFor(data).map(s => <Line key={`${s.id}@${s.reps}`} series={s} />)}
+    <Measurements />
+  </main>
+}
+
+function Line({ series: { id, reps, unit, points } }: { series: Series }) {
+  const { t, ex, num, plural } = useT()
+  const name = reps ? t.progress.withReps(ex(id).name, `${num(reps)} ${plural('reps', reps)}`) : ex(id).name
+  const show = (v: number) => `${num(v)} ${unit === 'kg' ? t.kg : unit === 'reps' ? t.repsShort : t.secondsShort}`
+  const [first, last] = [points[0], points[points.length - 1]]
+  const values = points.map(p => p.value)
+  const low = Math.min(...values), range = Math.max(...values) - low || 1
+  const days = daysBetween(first.date, last.date) || 1
+  const at = points.map(p => [8 + (284 * daysBetween(first.date, p.date)) / days, 44 - (36 * (p.value - low)) / range])
+  return <div className="box">
+    <h2>{name}</h2>
+    <p>{points.length > 1 ? t.progress.fromTo(show(first.value), show(last.value)) : show(last.value)}</p>
+    {isHelp(byId[id]) && <p className="muted">{t.progress.help}</p>}
+    <svg className="chart" viewBox="0 0 300 52" role="img" aria-label={t.progress.chart(name, show(first.value), show(last.value))}>
+      {at.length > 1 && <polyline points={at.map(p => p.join()).join(' ')} />}
+      {at.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === at.length - 1 ? 5 : 2.5} />)}
+    </svg>
+  </div>
+}
+
+const FIELDS = ['weightKg', 'waist', 'hips', 'arm'] as const
+const EMPTY = { weightKg: '', waist: '', hips: '', arm: '' }
+
+function Measurements() {
+  const { t, num, date: format } = useT()
+  const { data, update } = useData()
+  const date = useToday()
+  const [typed, setTyped] = useState(EMPTY)
+  const [bad, setBad] = useState(false)
+  const unit = (f: (typeof FIELDS)[number]) => (f === 'weightKg' ? t.kg : t.cm)
+
+  const add = () => {
+    const filled = FIELDS.filter(f => typed[f].trim())
+    const values: Omit<Measurement, 'date'> = Object.fromEntries(filled.map(f => [f, parseWeight(typed[f], 0)]))
+    const kg = values.weightKg
+    if (!filled.length || filled.some(f => !values[f]) || (kg !== undefined && (kg < 35 || kg > 250))) return setBad(true)
+    update(d => {
+      const same = d.measurements.find(m => m.date === date)
+      const measurements = [...d.measurements.filter(m => m !== same), { ...same, date, ...values }]
+      return { ...(kg ? updateProfile(d, { ...d.profile!, weightKg: kg }, date) : d), measurements }
+    })
+    setTyped(EMPTY)
+  }
+  return <>
+    <h2>{t.progress.measurements}</h2>
+    <p className="muted">{t.progress.optional}</p>
+    {FIELDS.map(f => <NumberField key={f} label={t.progress[f]} unit={unit(f)} value={typed[f]} onChange={v => { setTyped({ ...typed, [f]: v }); setBad(false) }} />)}
+    <Errors list={bad ? [t.progress.invalid] : []} />
+    <button type="button" className="main" onClick={add}>{t.progress.add}</button>
+    {data.measurements.length > 0 && <ul className="box rows plain">{data.measurements.toReversed().map(m => <li key={m.date}>
+      <span><b>{format(m.date, 'short')}</b><br />{FIELDS.filter(f => m[f]).map(f => `${t.progress[f]}: ${num(m[f]!)} ${unit(f)}`).join(', ')}</span>
+      <button type="button" className="tick" aria-label={t.progress.remove(format(m.date, 'day'))} onClick={() => update(d => ({ ...d, measurements: d.measurements.filter(x => x.date !== m.date) }))}>×</button>
+    </li>)}</ul>}
+  </>
+}

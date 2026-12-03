@@ -138,3 +138,6 @@ a.quiet { text-decoration: none; }
 .three { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { flex: 1 1 auto; text-align: center; min-height: 44px; padding: 8px 10px; border-radius: 12px; background: #eef2f0; font-weight: 600; font-size: 15px; }
 .chip[aria-pressed='true'] { color: #fff; }
+
+.chart { display: block; width: 100%; margin-top: 6px; fill: var(--green); }
+.chart polyline { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linejoin: round; }

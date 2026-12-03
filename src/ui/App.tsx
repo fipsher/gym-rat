@@ -5,6 +5,7 @@ import { DataProvider, loadData, useData } from '../store'
 import { Calendar } from './Calendar'
 import type { Tab } from './common'
 import { Install, shouldInstallFirst } from './Install'
+import { Progress } from './Progress'
 import { Recovery } from './Recovery'
 import { Setup } from './Setup'
 import { Today } from './Today'
@@ -30,7 +31,7 @@ function Shell() {
   if (!data.profile) return <>{error}<Setup onDone={() => setTab('calendar')} /></>
   return <>
     {error}
-    {tab === 'today' ? <Today /> : tab === 'calendar' ? <Calendar /> : <main className="page" key={tab} />}
+    {tab === 'today' ? <Today /> : tab === 'calendar' ? <Calendar /> : tab === 'progress' ? <Progress /> : <main className="page" key={tab} />}
     <nav className="tabs">{TABS.map(x =>
       <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => setTab(x)}>{t.tabs[x]}</button>)}</nav>
   </>

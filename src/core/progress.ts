@@ -1,5 +1,6 @@
+import { byId } from './catalogue'
 import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
-import type { Exercise, Feedback, Target } from './types'
+import type { Data, Exercise, Feedback, Target } from './types'
 
 export const easierOf: Record<string, string> = {
   'pull-up': 'assisted-pull-up', 'push-up': 'incline-push-up', 'scapular-pull-up': 'dead-hang', 'hanging-knee-raise': 'plank',
@@ -54,4 +55,22 @@ export function applyResult(
     return { target: next(value), ...(value === base && easierOf[ex.id] ? { event: 'easier' } : {}) }
   }
   return { target: next(base, { good, hard }) }
+}
+
+export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[] }
+
+/** One line per exercise and rep count, most recently done first. */
+export function seriesFor(d: Data): Series[] {
+  const lines = new Map<string, Series>()
+  for (const s of d.sessions) for (const { id, reps, value } of s.entries) {
+    const key = `${id}@${reps}`
+    const line = lines.get(key)
+    if (line) line.points.push({ date: s.date, value })
+    else {
+      const { kind } = byId[id]
+      lines.set(key, { id, reps, unit: kind === 'W' ? 'reps' : kind === 'H' ? 'seconds' : 'kg', points: [{ date: s.date, value }] })
+    }
+  }
+  const last = (s: Series) => s.points.at(-1)!.date
+  return [...lines.values()].sort((a, b) => (last(a) === last(b) ? 0 : last(a) < last(b) ? 1 : -1))
 }
