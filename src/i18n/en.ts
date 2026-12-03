@@ -176,6 +176,8 @@ export const en = {
     sleep: 'Sleep', hrvCard: 'HRV', battery: 'Body Battery, highest', resting: 'Resting heart rate',
     average: (n: string) => `average ${n}`, usual: 'Shaded: your usual range', noData: 'No data', notRecorded: 'Not recorded',
     chart: (name: string, month: string) => `${name} in ${month}`,
+    get: 'Get Garmin training', added: (summary: string) => `Garmin training added: ${summary}`, which: 'Which of these was your workout?', noneOfThese: 'None of these', nothing: "No Garmin training that day. If the watch hasn't synced yet, try again later.", remove: 'Remove',
+    option: (name: string, time: string, minutes: string) => `${name}, ${time}, ${minutes} min`,
     unit: { h: 'h', ms: 'ms', bpm: 'bpm', min: 'min', kcal: 'kcal' },
   },
 

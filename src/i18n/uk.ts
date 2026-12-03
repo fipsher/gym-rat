@@ -176,6 +176,8 @@ export const uk: Strings = {
     sleep: 'Сон', hrvCard: 'HRV', battery: 'Body Battery, максимум', resting: 'Пульс спокою',
     average: (n: string) => `середнє ${n}`, usual: 'Затінено: ваша звичайна норма', noData: 'Немає даних', notRecorded: 'Не записано',
     chart: (name: string, month: string) => `${name}: ${month}`,
+    get: 'Взяти тренування з Garmin', added: (summary: string) => `Тренування з Garmin додано: ${summary}`, which: 'Яке з цих було вашим тренуванням?', noneOfThese: 'Жодне з них', nothing: 'Того дня тренувань у Garmin немає. Якщо годинник ще не синхронізувався, спробуйте пізніше.', remove: 'Прибрати',
+    option: (name: string, time: string, minutes: string) => `${name}, ${time}, ${minutes} хв`,
     unit: { h: 'год', ms: 'мс', bpm: 'уд/хв', min: 'хв', kcal: 'ккал' },
   },
 

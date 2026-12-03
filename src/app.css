@@ -164,3 +164,4 @@ a.quiet { text-decoration: none; }
 .gm-chart .gm-gym { fill: var(--ink); }
 .gm-chart text { fill: var(--muted); font-size: 10px; }
 .month-bar button:disabled { opacity: .3; }
+.gm-get { display: grid; gap: 8px; margin: 4px 0 8px; }
