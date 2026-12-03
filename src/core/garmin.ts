@@ -59,6 +59,29 @@ export function readGarmin(raw: string | null): GarminStore | null {
   return store
 }
 
+const STRENGTH = ['strength_training', 'indoor_cardio', 'fitness_equipment']
+const FITNESS_EQUIPMENT = 29 // Garmin's parentTypeId for fitness_equipment
+
+/** Garmin's activity search answer; malformed activities are skipped. */
+export function parseActivities(json: unknown): GarminActivity[] {
+  if (!Array.isArray(json)) return []
+  return json.flatMap(item => {
+    const e = obj(item)
+    const id = e?.activityId, start = e?.startTimeLocal, secs = num(e?.duration)
+    if (!e || !Number.isSafeInteger(id) || (id as number) <= 0 || secs === undefined) return []
+    if (typeof start !== 'string' || !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(start)) return []
+    const type = obj(e.activityType)
+    const a: GarminActivity = {
+      id: id as number, name: typeof e.activityName === 'string' ? e.activityName : '', start, minutes: Math.round(secs / 60),
+      strength: STRENGTH.includes(type?.typeKey as string) || type?.parentTypeId === FITNESS_EQUIPMENT,
+    }
+    const hr = num(e.averageHR), kcal = num(e.calories)
+    if (hr !== undefined) a.hr = Math.round(hr)
+    if (kcal !== undefined) a.kcal = Math.round(kcal)
+    return [a]
+  })
+}
+
 export function tokenExpiry(jwt: string): number | null {
   try {
     const exp = obj(JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))?.exp

@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { emptyData, parseData } from './core/data'
 import type { Data } from './core/types'
+import { GARMIN_KEY } from './garmin'
 
 const KEY = 'gymrat'
 /** The data as version 1 of the app left it. */
@@ -22,7 +23,7 @@ export function saveData(d: Data): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch { return false }
 }
 
-export const clearData = () => [KEY, OLD_COPY].forEach(k => localStorage.removeItem(k))
+export const clearData = () => [KEY, OLD_COPY, GARMIN_KEY].forEach(k => localStorage.removeItem(k))
 
 export const backupFile = (d: Data, date: string) =>
   new File([JSON.stringify({ ...d, undo: null })], `gym-rat-${date}.json`, { type: 'application/json' })

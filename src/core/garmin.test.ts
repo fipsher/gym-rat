@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { mergeDays, parseDays, readGarmin, tokenExpiry } from './garmin'
+import { mergeDays, parseActivities, parseDays, readGarmin, tokenExpiry } from './garmin'
 import summaries from './garmin-fixtures/summaries.json'
 import sleep from './garmin-fixtures/sleep.json'
 
@@ -58,4 +58,26 @@ test('tokenExpiry reads exp from a JWT and returns null for anything else', () =
   expect(tokenExpiry('a.b.c')).toBeNull()
   expect(tokenExpiry(`h.${b64u({ exp: 'x' })}.s`)).toBeNull()
   expect(tokenExpiry(`h.${b64u({})}.s`)).toBeNull()
+})
+
+test('parseActivities maps activities, tells strength and cardio apart, and skips malformed ones', () => {
+  const act = (typeKey: string, parentTypeId: number, more = {}) => ({
+    activityId: 7, activityName: 'Gym', startTimeLocal: '2026-03-02 18:00:00', duration: 3570, averageHR: 112.4, calories: 300,
+    activityType: { typeKey, parentTypeId }, ...more,
+  })
+  expect(parseActivities([act('strength_training', 29)])).toEqual([
+    { id: 7, name: 'Gym', start: '2026-03-02 18:00:00', minutes: 60, hr: 112, kcal: 300, strength: true },
+  ])
+  const strength = (a: unknown) => parseActivities([a]).map(x => x.strength)
+  expect(strength(act('indoor_cardio', 0))).toEqual([true])
+  expect(strength(act('elliptical', 29))).toEqual([true])
+  expect(strength(act('fitness_equipment', 0))).toEqual([true])
+  expect(strength(act('running', 17))).toEqual([false])
+  expect(parseActivities([act('running', 17, { averageHR: null, calories: 'x', activityName: null })])).toEqual([
+    { id: 7, name: '', start: '2026-03-02 18:00:00', minutes: 60, strength: false },
+  ])
+  for (const bad of [null, 5, act('x', 1, { activityId: 'a' }), act('x', 1, { startTimeLocal: '2026-03-02' }), act('x', 1, { duration: -1 })]) {
+    expect(parseActivities([bad])).toEqual([])
+  }
+  expect(parseActivities({ data: [] })).toEqual([])
 })

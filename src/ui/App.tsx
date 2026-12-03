@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { emptyData } from '../core/data'
+import { GarminProvider } from '../garmin'
 import { detectLanguage, useT } from '../i18n'
 import { DataProvider, loadData, useData } from '../store'
 import { Calendar } from './Calendar'
@@ -17,7 +18,7 @@ const TABS: Tab[] = ['today', 'calendar', 'progress', 'me']
 export function App() {
   const [loaded, setLoaded] = useState(loadData)
   return <DataProvider key={loaded.status} initial={loaded.status === 'ok' ? loaded.data : emptyData(detectLanguage())}>
-    {loaded.status === 'unreadable' ? <Recovery raw={loaded.raw} onFixed={() => setLoaded(loadData())} /> : <Shell />}
+    {loaded.status === 'unreadable' ? <Recovery raw={loaded.raw} onFixed={() => setLoaded(loadData())} /> : <GarminProvider><Shell /></GarminProvider>}
   </DataProvider>
 }
 
