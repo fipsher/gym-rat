@@ -1,6 +1,7 @@
 name: Deploy
-# Run by hand for now. Add `push: { branches: [main] }` once GitHub Pages is switched on.
-on: workflow_dispatch
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write

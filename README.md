@@ -26,7 +26,7 @@ npm run preview  # serve dist/, including offline support
 
 ## Publish
 
-The Deploy workflow builds and publishes to GitHub Pages. It is started by hand from the Actions tab.
+Every push to `main` runs the tests, builds, and publishes to GitHub Pages: https://fipsher.github.io/gym-rat/
 
 ## Licences
 

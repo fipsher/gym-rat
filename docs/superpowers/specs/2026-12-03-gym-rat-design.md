@@ -286,6 +286,6 @@ Component structure, file layout, CSS details, chart drawing, exact wording, ico
 
 ## 13. Setup outside the code
 
-Repository: `fipsher/gym-rat` on GitHub, private for now. GitHub Pages on a free plan needs it public; the owner decides when, and before that this document and the history are checked for anything personal. `.superpowers/` stays ignored (it contains the scraped sample photos).
+Repository: `fipsher/gym-rat` on GitHub, public because GitHub Pages on a free plan needs it. Nothing personal may be committed. `.superpowers/` stays ignored (it contains the scraped sample photos).
 
 Order of work: (1) this app with stand-in drawings, (2) good-quality animations, as their own design and plan.
