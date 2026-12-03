@@ -147,3 +147,5 @@ a.quiet { text-decoration: none; }
 .link span { font-size: 24px; color: #7d8a83; }
 .box .big { font-size: 26px; font-weight: 700; }
 .credits a { display: block; min-height: 44px; padding: 10px 0; color: var(--green); overflow-wrap: anywhere; }
+.garmin a { display: block; min-height: 44px; padding: 10px 0; color: var(--green); }
+.garmin .field input { width: 100%; min-width: 0; text-align: left; } /* the key is long: the 92px number box is too small */
