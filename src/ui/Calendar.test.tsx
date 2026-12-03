@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { activitiesOn } from '../core/schedule'
 import type { Data } from '../core/types'
-import { climberData, openApp, stored, useCleanApp } from './testing'
+import { climberData, D, openApp, stored, useCleanApp } from './testing'
 
 useCleanApp()
 
