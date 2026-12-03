@@ -115,3 +115,26 @@ a.quiet { text-decoration: none; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 5px 0 10px; }
 .plain { list-style: none; }
 .right { text-align: right; }
+
+.month-bar { align-items: center; margin-top: 0; }
+.month-bar button { width: 48px; height: 44px; font-size: 30px; color: var(--green); text-align: center; }
+.month-bar h1 { font-size: 22px; text-align: center; }
+.month-bar h1::first-letter { text-transform: uppercase; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.weekdays span { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 6px; }
+.month button { height: 46px; text-align: center; border-radius: 10px; }
+.month button[aria-current] { font-weight: 700; color: var(--green); text-decoration: underline; }
+.month button[aria-pressed='true'] { background: #dcebe3; }
+.dots { display: flex; justify-content: center; gap: 3px; height: 8px; margin-top: 2px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; }
+.dot-gym { background: var(--gym); }
+.dot-climbing { background: var(--climbing); }
+.dot-dance { background: var(--dance); }
+.dot-sport { background: var(--sport); }
+.dot-missed { border: 2px solid #7d8a83; }
+.box .box { padding: 4px 0; margin: 0; }
+.wide { width: 100%; text-align: center; margin-top: 8px; }
+.box .toggles { margin: 10px 0 6px; }
+.three { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { flex: 1 1 auto; text-align: center; min-height: 44px; padding: 8px 10px; border-radius: 12px; background: #eef2f0; font-weight: 600; font-size: 15px; }
+.chip[aria-pressed='true'] { color: #fff; }
