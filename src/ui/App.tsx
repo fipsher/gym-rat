@@ -24,6 +24,7 @@ function Shell() {
   const { t, lang } = useT()
   const { data, saveFailed } = useData()
   const [tab, setTab] = useState<Tab>('today')
+  const [taps, setTaps] = useState(0) // remounts the tab, so tapping the current one returns to its first screen
   const [skipInstall, setSkipInstall] = useState(false)
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
@@ -32,8 +33,8 @@ function Shell() {
   if (!data.profile) return <>{error}<Setup onDone={() => setTab('calendar')} /></>
   return <>
     {error}
-    {tab === 'today' ? <Today /> : tab === 'calendar' ? <Calendar /> : tab === 'progress' ? <Progress /> : <Me />}
+    {tab === 'today' ? <Today key={taps} /> : tab === 'calendar' ? <Calendar key={taps} /> : tab === 'progress' ? <Progress key={taps} /> : <Me key={taps} />}
     <nav className="tabs">{TABS.map(x =>
-      <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => setTab(x)}>{t.tabs[x]}</button>)}</nav>
+      <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => { setTab(x); setTaps(taps + 1) }}>{t.tabs[x]}</button>)}</nav>
   </>
 }

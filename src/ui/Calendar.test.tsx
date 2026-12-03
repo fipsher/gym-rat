@@ -91,3 +91,15 @@ test('the usual week changes from next Monday, with a warning before saving', as
   expect(activitiesOn(stored(), '2026-12-08')).toEqual([])
   expect(stored().sessions).toHaveLength(1)
 })
+
+test('the gym line comes last, right above its exercises', async () => {
+  const { user } = openApp(climberData({
+    weeks: [{ from: '2026-11-02', days: { gym: [], climbing: [], dance: [3], sport: [] } }],
+    sessions: [{ date: D, letter: 'A', entries: [{ id: 'squat', sets: 3, reps: 6, value: 40 }] }],
+  }))
+  await user.click(screen.getByRole('button', { name: 'Calendar' }))
+  const text = document.querySelector('main')!.textContent!
+  const at = text.indexOf('Gym: Workout A')
+  expect(text.slice(0, at)).toMatch(/Dance$/)
+  expect(text.slice(at)).toMatch(/^Gym: Workout A✓ doneSquat/)
+})

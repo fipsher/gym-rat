@@ -93,9 +93,9 @@ export function Calendar() {
       <h2>{day(sel)}</h2>
       <div className="rows">
         {!plans.length && !done.length && <p className="muted">{t.calendar.nothing}</p>}
+        {ACTIVITIES.filter(a => a !== 'gym' && plans.includes(a)).map(a => <p key={a}><b>{t.activity[a]}</b></p>)}
         {done.map((s, i) => <p key={i}><b>{t.activity.gym}: {t.today.workout(s.letter)}</b><span className="muted">✓ {t.calendar.done}</span></p>)}
         {!done.length && plans.includes('gym') && <p><b>{t.activity.gym}{letter && `: ${t.today.workout(letter)}`}</b>{status === 'missed' && <span className="muted">{t.calendar.missed}</span>}</p>}
-        {ACTIVITIES.filter(a => a !== 'gym' && plans.includes(a)).map(a => <p key={a}><b>{t.activity[a]}</b></p>)}
       </div>
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}

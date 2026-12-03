@@ -111,3 +111,12 @@ test('food page under 18', async () => {
   expect(screen.queryByText(/kcal|\d g$/)).toBeNull()
   expect(screen.getByText(/not shown under 18/)).toBeTruthy()
 })
+
+test('tapping the current tab goes back to its first screen', async () => {
+  const { user } = openApp(climberData())
+  await user.click(screen.getByRole('button', { name: 'Me' }))
+  await user.click(screen.getByRole('button', { name: /^Credits/ }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Credits')
+  await user.click(screen.getByRole('button', { name: 'Me' }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Me')
+})

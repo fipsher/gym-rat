@@ -1,0 +1,35 @@
+# Gym Rat
+
+A gym coach that runs in the browser and installs on an iPhone. It builds each workout from your goal, your week and what hurts, says what weight to use and why, and adjusts as you report how it felt. English and Ukrainian. Works offline, except the coach videos.
+
+There is no server and no account. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup).
+
+The advice is general. It is not from a doctor or a personal trainer.
+
+## Install on an iPhone
+
+Open the site in Safari, tap Share, then Add to Home Screen. Set it up from the Home Screen icon: the installed app keeps its own data, apart from Safari's.
+
+## Run it
+
+Needs Node 22.
+
+```sh
+npm ci
+npm run dev      # development
+npm test         # tests
+npm run build    # production files in dist/
+npm run preview  # serve dist/, including offline support
+```
+
+`node scripts/check-videos.mjs` checks that every coach video still exists.
+
+## Publish
+
+The Deploy workflow builds and publishes to GitHub Pages. It is started by hand from the Actions tab.
+
+## Licences
+
+- Exercise drawings: Workout Guide by Bryl Lim, based on Everkinetic, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes are listed in `public/demo/LICENSE.txt`.
+- Packages that ship with the app: `public/LICENSES.txt`.
+- Videos belong to their authors and play from YouTube.
