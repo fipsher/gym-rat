@@ -120,6 +120,14 @@ test('swap options never lead to the same exercise twice', () => {
   for (const id of ['cable-kickback', 'glute-bridge']) expect(second).not.toContain(id)
 })
 
+test('a From now on swap can be taken back on the Swap page, also where there is only one other exercise', () => {
+  const d = swapForGood(second(fresh(shapeGlutes)), 'bicep-curl', 'hammer-curl')
+  expect(options(d, 'hammer-curl')[0]).toBe('bicep-curl')
+  expect(options(d, 'hammer-curl')).toContain('machine-row')
+  expect(swapForGood(d, 'hammer-curl', 'bicep-curl').swappedOut).toEqual(['hammer-curl'])
+  expect(options(swapForGood(second(), 'squat', 'leg-press'), 'leg-press')).not.toContain('squat') // other squats are left
+})
+
 test('profile change mid-draft applies from the next workout', () => {
   const d = editItem(tick(fresh(), 'bench-press'), 'seated-dumbbell-press', { value: 12 })
   const changed = updateProfile(d, { ...shapeGlutes, pain: ['shoulder'] }, D)

@@ -1,6 +1,6 @@
 import { byId } from './catalogue'
 import { ageOn, daysBetween } from './dates'
-import { buildPlan, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
+import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
 import { firstValue, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
@@ -100,7 +100,11 @@ export function optionsFor(d: Data, index: number, date: string): string[] {
   const draft = current(d, date)
   const planned = d.plan!.days.find(x => x.theme === draft.day)?.items ?? []
   const behind = [draft.workout, planned].flatMap(items => items.filter((_, i) => i !== index))
-  return swapOptions(d.profile!, draft.day, [...shownItems(draft), ...behind], index, d.swappedOut, date)
+  const find = (swappedOut: string[]) => swapOptions(d.profile!, draft.day, [...shownItems(draft), ...behind], index, swappedOut, date)
+  const own = candidates[draft.workout[index].place]
+  const wanted = find(d.swappedOut)
+  // None of the place's own left: offer the swapped-out ones again, before the fill list.
+  return wanted.some(id => own.includes(id)) ? wanted : [...find([]).filter(id => own.includes(id)), ...wanted]
 }
 
 export const swapToday = (d: Data, index: number, id: string, date: string): Data =>
