@@ -1,0 +1,72 @@
+export type Kind = 'B' | 'D' | 'M' | 'W' | 'H' // barbell, dumbbell, machine, bodyweight, hold
+export type Pain = 'knee' | 'lowerBack' | 'shoulder' | 'elbow' | 'wrist' | 'fingers'
+export type Tag = 'legs' | 'glutes' | 'back' | 'push' | 'pull' | 'grip' | 'upper' | 'arms' | 'core' | 'climbing'
+export type Focus = 'upper' | 'climbing' | 'glutes' | 'back' | 'arms' | 'legs' | 'core' | 'allRound'
+export type Muscle =
+  | 'trapezius' | 'upper-back' | 'lower-back' | 'chest' | 'biceps' | 'triceps' | 'forearm'
+  | 'back-deltoids' | 'front-deltoids' | 'abs' | 'obliques' | 'adductor' | 'hamstring' | 'quadriceps'
+  | 'abductors' | 'calves' | 'gluteal'
+
+export interface Exercise {
+  id: string
+  kind: Kind
+  level: 1 | 2 | 3
+  /** Fraction of body weight for a first weight: female, male. */
+  start?: readonly [female: number, male: number]
+  avoid: readonly Pain[]
+  tags: readonly Tag[]
+  primary: readonly Muscle[]
+  secondary: readonly Muscle[]
+  oneDumbbell?: true
+  eachSide?: true
+}
+
+export type Style = 'stronger' | 'shape'
+export type Experience = 0 | 1 | 2 | 3 // just starting … longer
+
+export interface Profile {
+  sex: 'f' | 'm'
+  birthday: string
+  heightCm: number
+  weightKg: number
+  focus: Focus[]
+  style: Style
+  experience: Experience
+  pain: Pain[]
+  known: Record<string, number>
+}
+
+export type Letter = 'A' | 'B'
+export type Slot = 'legs' | 'push' | 'pull' | 'focus1' | 'focus2' | 'core'
+export type Workout = Record<Slot, string | null>
+export interface Plan { A: Workout; B: Workout; /** Date extras were last chosen or declined. */ extrasSince: string }
+export type Feedback = 'easy' | 'good' | 'hard'
+export interface Target { value: number; good: number; hard: number; sessions: number; last: string }
+export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
+export type WeekDays = Record<Activity, number[]> // 0 = Monday
+export interface Week { from: string; days: WeekDays }
+
+/** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
+export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback }
+export interface Session { date: string; letter: Letter; entries: Entry[] }
+export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
+export interface Draft { letter: Letter; short: boolean; workout: Workout; items: Partial<Record<Slot, DraftItem>> }
+export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
+export interface Notice { kind: 'easier' | 'offerHarder'; from: string; to: string }
+
+export interface Data {
+  version: 1
+  language: 'en' | 'uk'
+  profile: Profile | null
+  plan: Plan | null
+  targets: Record<string, Target>
+  swappedOut: string[]
+  weeks: Week[]
+  days: Record<string, Activity[]>
+  sessions: Session[]
+  draft: Draft | null
+  measurements: Measurement[]
+  lastBackup: string | null
+  undo: Omit<Data, 'undo'> | null
+  notices: Notice[]
+}
