@@ -1,5 +1,7 @@
 import { daysBetween, isDate } from './dates'
 
+export const GARMIN_KEY = 'gymrat-garmin'
+
 export interface GarminDay { sleepMin?: number; hrv?: number; hrvLow?: number; hrvHigh?: number; battery?: number; restingHr?: number }
 export interface GarminStore { key: string; token?: { value: string; expires: number }; days: Record<string, GarminDay>; answered?: string; fetched?: number }
 export type Recording = { id: number; minutes: number; hr?: number; kcal?: number }

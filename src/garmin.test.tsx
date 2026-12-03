@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { GarminStore } from './core/garmin'
-import { GARMIN_KEY, GarminProvider, PROXY, useGarmin, type Garmin } from './garmin'
-import { backupFile, DataProvider } from './store'
+import { GARMIN_KEY, type GarminStore } from './core/garmin'
+import { GarminProvider, PROXY, useGarmin, type Garmin } from './garmin'
+import { backupFile, DataProvider, useData } from './store'
 import { climberData, D, openApp } from './ui/testing'
 
 const NOW = new Date(2026, 11, 3, 12).getTime()
@@ -228,4 +228,32 @@ test('Delete all data removes the Garmin entry', async () => {
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
   expect(fetch).not.toHaveBeenCalled()
   expect(localStorage.getItem(GARMIN_KEY)).toBeNull()
+})
+
+test('fetching while not connected does nothing and shows no error', async () => {
+  const fetch = garminAnswers()
+  mount()
+  await act(() => g.fetchRange(D, D))
+  expect(fetch).not.toHaveBeenCalled()
+  expect(g.error).toBeNull()
+})
+
+test('a new working key keeps the answered day', async () => {
+  garminAnswers()
+  save({ key: 'old', days: OLD_DAYS, answered: '2026-12-02' })
+  mount()
+  expect(await act(() => g.connect('k'))).toBeNull()
+  expect(saved()?.answered).toBe('2026-12-02')
+})
+
+test('a full reset also clears the error', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))))
+  save({ key: 'k', token: { value: 'ok', expires: NOW + 2 * 60 * MIN }, days: OLD_DAYS, fetched: NOW })
+  let reset!: () => void
+  function Reset() { reset = useData().reset; return null }
+  render(<DataProvider initial={climberData()}><GarminProvider><Probe /><Reset /></GarminProvider></DataProvider>)
+  await act(() => g.fetchRange(D, D))
+  expect(g.error).toBe('unreachable')
+  act(() => reset())
+  expect(g.error).toBeNull()
 })

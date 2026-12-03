@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { emptyData, parseData } from './core/data'
 import type { Data } from './core/types'
-import { GARMIN_KEY } from './garmin'
+import { GARMIN_KEY } from './core/garmin'
 
 const KEY = 'gymrat'
 /** The data as version 1 of the app left it. */
