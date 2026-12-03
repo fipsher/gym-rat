@@ -11,7 +11,7 @@ import { useData } from '../store'
 import { Heading, useDose, useSaveBackup, useToday } from './common'
 import { Demo } from './Demo'
 import { ExercisePage } from './ExercisePage'
-import { GetTraining } from './Garmin'
+import { EasierOffer, GetTraining } from './Garmin'
 import { Swap } from './Swap'
 
 export function Today() {
@@ -73,6 +73,7 @@ export function Today() {
       </div>
     </div>}
     <Notices />
+    <EasierOffer />
     {lighter.some(x => x !== 'legs') && <p className="tip">{t.today.lighter.pull}</p>}
     {lighter.includes('legs') && <p className="tip">{t.today.lighter.legs}</p>}
     {adjusted && <p className="tip">{t.today.adjusted}</p>}

@@ -1,7 +1,8 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { addDays, today } from '../core/dates'
-import { pickRecording, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
-import { attachRecording } from '../core/workout'
+import { pickRecording, poorRecovery, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
+import { doneOn } from '../core/schedule'
+import { attachRecording, draftOn, setEasier } from '../core/workout'
 import { useT } from '../i18n'
 import { useGarmin, type GarminError } from '../garmin'
 import { useData } from '../store'
@@ -213,4 +214,28 @@ export function GarminSetup() {
       </>}
     </div>
   </>
+}
+
+/** After poor recovery: offers one set fewer, or (once taken) the way back. Ordinary page content, not an alert. */
+export function EasierOffer() {
+  const { t } = useT()
+  const { store, answer } = useGarmin()
+  const { data, update } = useData()
+  const date = useToday()
+  const draft = draftOn(data, date)
+  if (doneOn(data, date) || Object.values(draft?.items ?? {}).some(i => i?.done)) return null
+  const g = t.garmin
+  if (draft?.easier) return <div className="tip">
+    <p>{g.easierToday}</p>
+    <button type="button" className="choice" onClick={() => update(d => setEasier(d, false, date))}>{g.backToPlanned}</button>
+  </div>
+  const poor = store && store.answered !== date ? poorRecovery(store.days[date]) : null
+  if (!poor?.length) return null
+  return <div className="tip">
+    <p>{g.reasons(poor.map(p => g.poor[p]))} {g.easierOffer}</p>
+    <div className="two">
+      <button type="button" className="choice" onClick={() => { update(d => setEasier(d, true, date)); answer(date) }}>{g.makeEasier}</button>
+      <button type="button" className="choice" onClick={() => answer(date)}>{g.keepPlanned}</button>
+    </div>
+  </div>
 }

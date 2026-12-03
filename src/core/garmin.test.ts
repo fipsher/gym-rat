@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { mergeDays, parseActivities, parseDays, pickRecording, readGarmin, tokenExpiry } from './garmin'
+import { mergeDays, poorRecovery, parseActivities, parseDays, pickRecording, readGarmin, tokenExpiry } from './garmin'
 import summaries from './garmin-fixtures/summaries.json'
 import sleep from './garmin-fixtures/sleep.json'
 
@@ -101,4 +101,19 @@ test('pickRecording: a workout 23:30 to 00:20 belongs to the 4th, not the 3rd', 
 })
 test('pickRecording: a used id is skipped', () => {
   expect(pickRecording([act(1, '2026-12-03 18:00:00', 60, true)], '2026-12-03', [1])).toEqual({ none: true })
+})
+
+const ok = { sleepMin: 420, hrv: 50, hrvLow: 46, battery: 70 }
+test('poorRecovery names the poor measures, in order', () => {
+  expect(poorRecovery({ ...ok, sleepMin: 300, battery: 30 })).toEqual(['sleep', 'battery'])
+  expect(poorRecovery({ sleepMin: 300, hrv: 40, hrvLow: 46, battery: 30 })).toEqual(['sleep', 'hrv', 'battery'])
+})
+test('poorRecovery: one poor measure is not enough; the limits themselves are fine', () => {
+  expect(poorRecovery({ ...ok, sleepMin: 300 })).toEqual([])
+  expect(poorRecovery({ ...ok, sleepMin: 360, battery: 40, hrv: 46 })).toEqual([])
+})
+test('poorRecovery is null when any of the four is missing', () => {
+  expect(poorRecovery({ sleepMin: 300, battery: 30, hrv: undefined, hrvLow: undefined })).toBeNull()
+  expect(poorRecovery({ sleepMin: 300, battery: 30, hrv: 40 })).toBeNull()
+  expect(poorRecovery(undefined)).toBeNull()
 })
