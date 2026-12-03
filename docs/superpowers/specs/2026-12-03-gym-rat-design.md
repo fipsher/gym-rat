@@ -126,7 +126,7 @@ tricep-pushdown is the last resort for push when a shoulder hurts.
 | Arms | bicep-curl, tricep-pushdown | hammer-curl, overhead-tricep-extension |
 | Legs | leg-press, standing-calf-raise, bulgarian-split-squat | lying-leg-curl, split-squat, seated-leg-curl |
 | Core | pallof-press, side-plank | dead-bug, plank |
-| All-round | lateral-raise, split-squat | face-pull, bicep-curl |
+| All-round | lateral-raise, split-squat, face-pull | face-pull, bicep-curl |
 
 Focus slots by number of focuses chosen, in the order picked: one → that focus fills all; two → focus 1 then 2 in both workouts; three → A uses 1 and 2, B uses 3 and 1.
 
