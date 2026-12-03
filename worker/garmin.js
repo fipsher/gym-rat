@@ -27,7 +27,12 @@ export default {
 
     const headers = new Headers()
     for (const h of ['Authorization', 'Accept']) if (request.headers.has(h)) headers.set(h, request.headers.get(h))
-    const res = await fetch(UPSTREAM + url.pathname + url.search, { method: request.method, headers })
+    let res
+    try {
+      res = await fetch(UPSTREAM + url.pathname + url.search, { method: request.method, headers })
+    } catch {
+      return new Response('bad gateway', { status: 502, headers: cors })
+    }
     const out = new Headers(cors)
     const type = res.headers.get('Content-Type')
     if (type) out.set('Content-Type', type)

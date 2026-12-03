@@ -26,18 +26,36 @@ function shape(v) {
   return v
 }
 
+// Returns the trimmed body text; errors carry only the path and status, never body text.
 async function call(path, auth, method = 'GET') {
-  const res = await fetch(base + path, { method, headers: { Authorization: auth, Accept: 'application/json' } })
+  let res
+  try {
+    res = await fetch(base + path, { method, headers: { Authorization: auth, Accept: 'application/json', Origin: 'http://localhost:5173' } })
+  } catch {
+    throw new Error(`${path.split('?')[0]} could not be reached`)
+  }
   if (!res.ok) throw new Error(`${path.split('?')[0]} answered ${res.status}`)
-  const text = await res.text()
-  return text ? JSON.parse(text) : null
+  return (await res.text()).trim()
+}
+
+function parseJson(text, path) {
+  if (!text) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`${path} did not answer JSON`)
+  }
 }
 
 const dir = new URL('../src/core/garmin-fixtures/', import.meta.url)
 mkdirSync(dir, { recursive: true })
 const save = (name, data) => writeFileSync(new URL(name + '.json', dir), JSON.stringify(data, null, 2) + '\n')
 
-const answer = await call('/personalapitoken-service/personal-api/personal-api-key/token', `ApiKey ${key}`, 'POST')
+const text = await call('/personalapitoken-service/personal-api/personal-api-key/token', `ApiKey ${key}`, 'POST')
+let answer = text
+try {
+  answer = JSON.parse(text) // a JSON string or object; plain-text JWT stays as is
+} catch {}
 const token = typeof answer === 'string' ? answer : (answer?.token ?? answer?.accessToken ?? answer?.access_token)
 if (typeof token !== 'string') throw new Error('token answer has no token string')
 save('token-ok', { length: token.length, isJwt: /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) })
@@ -50,7 +68,7 @@ const calls = {
   activities: `/activitylist-service/activities/search/activities?${range}&limit=20`,
 }
 for (const [name, path] of Object.entries(calls)) {
-  const data = await call(path, `Bearer ${token}`)
+  const data = parseJson(await call(path, `Bearer ${token}`), name)
   save(name, data === null ? null : shape(data))
   console.log(`${name}: saved`)
 }

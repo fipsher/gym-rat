@@ -68,6 +68,14 @@ it('unlisted path is refused', async () => {
   expect(upstream).not.toHaveBeenCalled()
 })
 
+it('an unreachable upstream answers 502 with CORS headers', async () => {
+  upstream.mockRejectedValue(new Error('boom'))
+  const res = await call('/usersummary-service/v2/dailysummaries')
+  expect(res.status).toBe(502)
+  expect(res.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN)
+  expect(res.headers.get('Cache-Control')).toBe('no-store')
+})
+
 it('upstream error keeps its status and gets CORS headers', async () => {
   upstream.mockResolvedValue(new Response('no', { status: 401 }))
   const res = await call('/usersummary-service/v2/dailysummaries?startDate=2026-01-01&endDate=2026-01-07')
