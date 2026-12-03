@@ -1,6 +1,6 @@
 # Training days: design
 
-Status: waiting for approval. Date: 2026-12-03. Replaces sections 6.1 and 6.2 of `2026-12-03-gym-rat-design.md` and the parts of 5 and 6.6 named below. Everything else there stays.
+Status: approved by the owner 2026-12-03, with the full reset button (section 8) added. Date: 2026-12-03. Replaces sections 6.1 and 6.2 of `2026-12-03-gym-rat-design.md` and the parts of 5 and 6.6 named below. Everything else there stays.
 
 **[Decided]** = the owner said or picked it. **[Call]** = the author's decision, open to correction.
 
@@ -143,6 +143,8 @@ With a painful shoulder, a chest day becomes mostly rows, arms and core under th
 - **Setup summary** lists the training days.
 - **Calendar → Change my usual week** shows, before saving, which days the new week gives.
 - **Me → Goals** is unchanged.
+- **Me → Full reset** [Decided: the owner asked for a button]. Its own box at the bottom of Me replaces the small "Delete all data" link. It says what goes (plan, goals, weights, history, measurements, calendar), has "Save a backup first" and a red "Full reset" button, asks once more, then removes everything the app stored on this phone, including `gymrat-v1`, and opens setup. Only the language stays. [Call] Saved backup files are not touched.
+- **Setup, "weights you use"** asks for three lifts [Call]: squat, chest and row; with Glutes, squat, hip and row. Each is the first candidate not excluded by pain.
 - English and Ukrainian for every new text.
 
 ## 9. Data already on the phones
@@ -154,7 +156,7 @@ The stored format goes from version 1 to 2. [Call]
 - Old workouts keep their names, "Workout A" and "Workout B", in history.
 - The plan is rebuilt with training days. "From now on" replacements are lost, but their swapped-out exercises stay out. Notices about the old plan are dropped.
 - A workout in progress is kept with its ticks, and can be finished as it was. Undo of an old workout is dropped.
-- Before the first save in the new format, the old data is copied to the key `gymrat-v1`. "Delete all data" removes it too.
+- Before the first save in the new format, the old data is copied to the key `gymrat-v1`. "Full reset" removes it too.
 - If the old data cannot be converted, the existing recovery screen appears and nothing is overwritten.
 - The old version of the app refuses a new backup with its existing "newer version" message.
 
