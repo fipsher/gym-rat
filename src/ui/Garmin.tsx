@@ -92,11 +92,13 @@ export function GarminMonth() {
   const x = (d: number) => left + (d - 0.5) * (span / n)
 
   useEffect(() => {
-    if (!store || fetched.has(month)) return
+    if (!store) return void fetched.clear() // a reconnect may ask for months again
+    if (fetched.has(month)) return
     fetched.add(month)
     void fetchRange(month, shown)
-  }, [month, !!store]) // eslint-disable-line react-hooks/exhaustive-deps -- once per month and connection
+  }, [month, !!store]) // once per month and connection
 
+  const summary = useSummary()
   if (!store) return null
   const go = (first: string) => { setMonth(first); setSel(addDays(first, daysIn(first) - 1) < now ? addDays(first, daysIn(first) - 1) : now) }
   const choose = (d: number) => setSel(dateOf(Math.max(1, Math.min(lastDay, d))))
@@ -114,7 +116,6 @@ export function GarminMonth() {
   const band = Array.from({ length: n }, (_, i) => store.days[dateOf(i + 1)]).findLast(d => d?.hrvLow !== undefined && d.hrvHigh !== undefined)
   const selDay = +sel.slice(8)
   const workouts = data.sessions.map((s, i) => ({ s, i })).filter(({ s }) => s.date === sel)
-  const summary = useSummary()
   const show = (v: number | undefined, unit?: 'h' | 'ms' | 'bpm') =>
     v === undefined ? g.noData : [num(Math.round(v * 10) / 10), unit && g.unit[unit]].filter(Boolean).join(' ')
 
@@ -129,7 +130,12 @@ export function GarminMonth() {
     const y = (v: number) => base - ((base - top) * (Math.min(v, hi + pad) - (lo - pad))) / (hi + pad - (lo - pad))
     const w = span / n
     let line = ''
-    vals.forEach((v, i) => { if (v !== undefined) line += vals[i - 1] === undefined ? `M${x(i + 1)} ${y(v)}h0` : `L${x(i + 1)} ${y(v)}` }) // h0 + round cap: a lone day shows as a dot
+    const lone: number[] = [] // days with no neighbour: a line can't show them, so they get a dot
+    vals.forEach((v, i) => {
+      if (v === undefined) return
+      if (vals[i - 1] === undefined && vals[i + 1] === undefined) lone.push(i)
+      else line += vals[i - 1] === undefined ? `M${x(i + 1)} ${y(v)}` : `L${x(i + 1)} ${y(v)}`
+    })
     const name = g[title]
     return <div className="box" key={key}>
       <div className="gm-head"><h2>{name}</h2>{avg !== null && <span className="muted">{g.average(show(avg, unit))}</span>}</div>
@@ -140,10 +146,11 @@ export function GarminMonth() {
         <line className="gm-base" x1={left} x2={left + span} y1={base} y2={base} />
         {bar ? vals.map((v, i) => {
           if (v === undefined) return null
-          const r = Math.min(3, (w - 2) / 2), l = x(i + 1) - (w - 2) / 2, t = y(v)
+          const r = Math.min(3, (w - 2) / 2, base - y(v)), l = x(i + 1) - (w - 2) / 2, t = y(v)
           return <path key={i} d={`M${l} ${base}V${t + r}q0-${r} ${r}-${r}h${w - 2 - 2 * r}q${r} 0 ${r} ${r}V${base}z`} />
         }) : <>
           {line && <path className="line" d={line} />}
+          {lone.map(i => <circle key={i} className="gm-lone" cx={x(i + 1)} cy={y(vals[i]!)} r={3} />)}
           {vals[selDay - 1] !== undefined && <circle className="gm-pick" cx={x(selDay)} cy={y(vals[selDay - 1]!)} r={4.5} />}
         </>}
         {Array.from({ length: n }, (_, i) => gym.has(dateOf(i + 1)) && <circle key={i} className="gm-gym" cx={x(i + 1)} cy={dotsY} r={2} />)}
@@ -208,7 +215,7 @@ export function GarminSetup() {
       <p className="muted">{g.hrv}</p>
       {shown && <div className="error" role="alert"><p>{g[shown]}</p></div>}
       {!store ? form : <>
-        <p className="ok">{g.connected(store.fetched ? date(today(new Date(store.fetched)), 'day') : '–')}</p>
+        <p>{g.connected(store.fetched ? date(today(new Date(store.fetched)), 'day') : '–')}</p>
         {pasting ? form : <button type="button" className="choice wide" onClick={() => setPasting(true)}>{g.newKey}</button>}
         <button type="button" className="choice wide" onClick={() => { if (confirm(g.confirmDisconnect)) { disconnect(); setPasting(false); setFailed(null) } }}>{g.disconnect}</button>
       </>}

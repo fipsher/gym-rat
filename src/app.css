@@ -160,6 +160,7 @@ a.quiet { text-decoration: none; }
 .gm-chart .gm-sel { fill: var(--soft); }
 .gm-chart .gm-band { fill: var(--green); opacity: .1; }
 .gm-chart .gm-base { stroke: var(--line); stroke-width: 1; }
+.gm-chart .gm-lone { fill: var(--green); }
 .gm-chart .gm-pick { fill: var(--green); stroke: #fff; stroke-width: 2; }
 .gm-chart .gm-gym { fill: var(--ink); }
 .gm-chart text { fill: var(--muted); font-size: 10px; }

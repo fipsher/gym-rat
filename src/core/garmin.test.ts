@@ -112,6 +112,11 @@ test('poorRecovery: one poor measure is not enough; the limits themselves are fi
   expect(poorRecovery({ ...ok, sleepMin: 300 })).toEqual([])
   expect(poorRecovery({ ...ok, sleepMin: 360, battery: 40, hrv: 46 })).toEqual([])
 })
+test('poorRecovery: each limit exactly met is fine, even beside a clearly poor measure', () => {
+  expect(poorRecovery({ sleepMin: 360, battery: 30, hrv: 50, hrvLow: 46 })).toEqual([])
+  expect(poorRecovery({ sleepMin: 300, battery: 40, hrv: 50, hrvLow: 46 })).toEqual([])
+  expect(poorRecovery({ sleepMin: 300, battery: 60, hrv: 46, hrvLow: 46 })).toEqual([])
+})
 test('poorRecovery is null when any of the four is missing', () => {
   expect(poorRecovery({ sleepMin: 300, battery: 30, hrv: undefined, hrvLow: undefined })).toBeNull()
   expect(poorRecovery({ sleepMin: 300, battery: 30, hrv: 40 })).toBeNull()
