@@ -4,6 +4,7 @@ import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, 
 import { firstValue, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
+import type { Recording } from './garmin'
 import { isEligible } from './select'
 import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WeekDays } from './types'
 
@@ -63,9 +64,11 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     const reps = repsFor(p, place.main, ex)
     const rest = afterBreak(ex, firstValue(p, ex, reps, d.targets, date), daysOff(d, ex, reps, breakDate))
     const value = edit?.value ?? rest.value
+    // Easier does not stack with the lighter day: one set off at most.
+    const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
     items.push({
       index, ex, reps, value, planned: rest.value, changed: value !== rest.value,
-      sets: Math.max(1, setsFor(p, place, ex) - (ex.tags.some(t => lighter.includes(t)) ? 1 : 0)),
+      sets: Math.max(1, setsFor(p, place, ex) - cut),
       done: edit?.done ?? false, feedback: edit?.feedback, warmUp: warmUp(ex, place.main, value),
       learning: rest.restart || (d.targets[targetKey(ex, reps)]?.sessions ?? 0) < 3,
     })
@@ -103,6 +106,16 @@ export const editItem = (d: Data, index: number, patch: Partial<DraftItem>, date
   edit(d, date, draft => ({ ...draft, items: { ...draft.items, [index]: { done: false, ...draft.items[index], ...patch } } }))
 
 export const setShort = (d: Data, short: boolean, date: string): Data => edit(d, date, draft => ({ ...draft, short }))
+
+export const setEasier = (d: Data, on: boolean, date: string): Data =>
+  edit(d, date, ({ easier: _, ...draft }) => (on ? { ...draft, easier: true } : draft))
+
+/** Not through edit(): a recording is not a workout change, so Undo stays. */
+export function attachRecording(d: Data, session: number, rec: Recording | null): Data {
+  if (!d.sessions[session]) return d
+  const { garmin: _, ...s } = d.sessions[session]
+  return { ...d, sessions: d.sessions.map((x, i) => (i === session ? (rec ? { ...s, garmin: rec } : s) : x)) }
+}
 
 /** Suitable replacements that are in neither today's list nor the plan behind it, so nothing can appear twice. */
 export function optionsFor(d: Data, index: number, date: string): string[] {
@@ -195,8 +208,9 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
 /** Takes back only what finishing changed, so calendar or measurement edits made since then stay. */
 export function undoFinish(d: Data): Data {
   if (!d.undo) return d
-  const { plan, targets, sessions, draft, notices } = d.undo
-  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince }, targets, sessions, draft, notices, undo: null }
+  const { plan, targets, draft, notices } = d.undo
+  // Only finish adds sessions; dropping the newest keeps recordings attached to older ones since.
+  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, undo: null }
 }
 
 const rebuild = (d: Data, date: string): Data => ({

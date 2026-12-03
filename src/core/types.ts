@@ -1,4 +1,6 @@
-export type Kind = 'B' | 'D' | 'M' | 'W' | 'H' // barbell, dumbbell, machine, bodyweight, hold
+import type { Recording } from './garmin'
+
+export type Kind ='B' | 'D' | 'M' | 'W' | 'H' // barbell, dumbbell, machine, bodyweight, hold
 export type Pain = 'knee' | 'lowerBack' | 'shoulder' | 'elbow' | 'wrist' | 'fingers'
 export type Tag = 'legs' | 'glutes' | 'back' | 'push' | 'pull' | 'grip' | 'upper' | 'arms' | 'core' | 'climbing'
 export type Focus = 'upper' | 'climbing' | 'glutes' | 'back' | 'arms' | 'legs' | 'core' | 'allRound'
@@ -60,12 +62,13 @@ export interface Week { from: string; days: WeekDays }
 
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
 export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback }
-export interface Session { date: string; day: DayName; entries: Entry[] }
+export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
 export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string
   day: DayName; short: boolean; profile: Profile; workout: PlanItem[]
+  /** One set fewer after poor recovery. */ easier?: true
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }

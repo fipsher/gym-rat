@@ -6,7 +6,7 @@ import { shapeGlutes, strongClimber } from './fixtures'
 import { nextDay, toggleActivity } from './schedule'
 import type { Data, DraftItem, Profile, Target, WeekDays } from './types'
 import * as w from './workout'
-import { acceptExtras, acceptHarder, dayMuscles, declineExtras, finish, optionsFor, previewWorkout, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
+import { acceptExtras, acceptHarder, attachRecording, dayMuscles, declineExtras, finish, optionsFor, previewWorkout, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
 
 const D = '2026-12-03'
 const fresh = (p: Profile = strongClimber, n = 2): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, n, [], D) })
@@ -311,4 +311,45 @@ test('the day summary changes with a swap', () => {
   const d = fresh(shapeGlutes)
   expect(muscles(d).also).not.toContain('calves')
   expect(muscles(swapToday(d, 'squat', 'seated-leg-curl')).also).toContain('calves') // a leg curl works them a little
+})
+
+const setEasier = (d: Data, on: boolean) => w.setEasier(d, on, D)
+const sets = (x: Data) => Object.fromEntries(todaysWorkout(x, D).items.map(i => [i.ex.id, i.sets]))
+const rec = { id: 9, minutes: 50, hr: 120 }
+
+test('easier takes one set off each exercise, never below 1, same weights', () => {
+  const d = setEasier(second(), true)
+  expect(sets(d)).toEqual({ squat: 2, 'assisted-pull-up': 2, 'seated-row': 2, 'romanian-deadlift': 1, 'bicep-curl': 2, 'dead-hang': 2 })
+  expect(todaysWorkout(d, D).items.map(i => [i.value, i.warmUp])).toEqual(todaysWorkout(second(), D).items.map(i => [i.value, i.warmUp]))
+  expect(d.draft!.easier).toBe(true)
+  expect('easier' in setEasier(d, false).draft!).toBe(false)
+  expect(sets(setEasier(d, false))).toEqual(sets(second()))
+})
+
+test('easier does not stack with the lighter day before climbing', () => {
+  const d = setEasier(toggleActivity(second(), addDays(D, 1), 'climbing'), true)
+  expect(sets(d)).toEqual({ squat: 2, 'assisted-pull-up': 2, 'seated-row': 2, 'romanian-deadlift': 1, 'bicep-curl': 2, 'dead-hang': 2 })
+})
+
+test('finishing an easier workout records the reduced sets', () =>
+  expect(done(tick(setEasier(second(), true), 'squat')).sessions.at(-1)!.entries).toMatchObject([{ id: 'squat', sets: 2 }]))
+
+test('attaching a recording keeps Undo', () => {
+  const d = done(tick(fresh(), 'bench-press'))
+  const withRec = attachRecording(d, 0, rec)
+  expect(withRec.undo).not.toBeNull()
+  expect(withRec).toEqual({ ...d, sessions: [{ ...d.sessions[0], garmin: rec }] })
+  expect(attachRecording(withRec, 0, null)).toEqual(d)
+  expect(attachRecording(d, 1, rec)).toBe(d)
+})
+
+test('Undo removes only the newest workout and keeps recordings on older ones', () => {
+  const first = attachRecording(done(tick(fresh(), 'bench-press')), 0, rec)
+  const end = attachRecording(done(tick(first, 'squat')), 1, { id: 10, minutes: 40 })
+  expect(undoFinish(end).sessions).toEqual(first.sessions)
+})
+
+test('Undo without Garmin gives the same result as before', () => {
+  const end = done(tick(tick(second(), 'squat'), 'seated-row'))
+  expect(undoFinish(end)).toEqual({ ...end, ...end.undo, plan: { ...end.undo!.plan!, extrasSince: end.plan!.extrasSince }, undo: null })
 })

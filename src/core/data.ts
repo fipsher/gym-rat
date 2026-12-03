@@ -18,8 +18,13 @@ const dataShape = shape({
   ...common,
   version: oneOf(2),
   plan: orNull(shape({ days: some(shape({ theme: oneOf(...THEMES), items: workout })), extrasSince: isDate })),
-  sessions: list(shape({ date: isDate, day: dayName, entries })),
-  draft: orNull(shape({ date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem) })),
+  sessions: list(shape({
+    date: isDate, day: dayName, entries,
+    garmin: maybe(shape({ id: v => Number.isInteger(v) && (v as number) > 0, minutes: num, hr: maybe(num), kcal: maybe(num) })),
+  })),
+  draft: orNull(shape({
+    date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
+  })),
 })
 const valid = (v: unknown) => {
   if (!dataShape(v)) return false
