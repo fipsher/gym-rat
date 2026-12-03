@@ -28,6 +28,10 @@ npm run preview  # serve dist/, including offline support
 
 Every push to `main` runs the tests, builds, and publishes to GitHub Pages: https://fipsher.github.io/gym-rat/
 
+## Garmin proxy
+
+The Worker in `worker/` passes Garmin requests through and stores nothing. The owner deploys it with `npx wrangler deploy`; its address is `PROXY` in `src/garmin.tsx`. The Garmin key stays on the phone and is not in backups.
+
 ## Licences
 
 - Exercise drawings: Workout Guide by Bryl Lim, based on Everkinetic, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes are listed in `public/demo/LICENSE.txt`.
