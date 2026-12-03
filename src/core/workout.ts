@@ -38,7 +38,7 @@ function newDraft(d: Data, day: number, date: string): Draft {
   return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
 }
 
-const anyDone = (draft: Draft) => Object.values(draft.items).some(i => i.done)
+const anyDone = (draft: Draft) => Object.values(draft.items).some(i => i?.done)
 
 /** The workout in progress. One begun on another day counts only if something in it is ticked. */
 export const draftOn = (d: Data, date: string): Draft | null =>

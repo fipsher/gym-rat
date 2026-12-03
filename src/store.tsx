@@ -3,12 +3,17 @@ import { emptyData, parseData } from './core/data'
 import type { Data } from './core/types'
 
 const KEY = 'gymrat'
+/** The data as version 1 of the app left it. */
+const OLD_COPY = 'gymrat-v1'
 
 export function loadData(): { status: 'new' } | { status: 'ok'; data: Data } | { status: 'unreadable'; raw: string } {
   let raw: string | null = null
   try { raw = localStorage.getItem(KEY) } catch { /* storage blocked: the first save shows the error */ }
   if (raw === null) return { status: 'new' }
   const parsed = parseData(raw)
+  if (parsed.ok && parsed.migrated && localStorage.getItem(OLD_COPY) === null) {
+    try { localStorage.setItem(OLD_COPY, raw) } catch { /* full: the update goes on without the copy */ }
+  }
   return parsed.ok ? { status: 'ok', data: parsed.data } : { status: 'unreadable', raw }
 }
 

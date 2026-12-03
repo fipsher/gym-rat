@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { emptyData, parseData } from './core/data'
-import { fullData } from './core/fixtures'
+import { fullData, fullDataV1 } from './core/fixtures'
 import { backupFile, DataProvider, loadData, saveData, useData } from './store'
 
 beforeEach(() => localStorage.clear())
@@ -27,6 +27,29 @@ test('load tells new, ok and unreadable apart, and keeps unreadable text', () =>
   localStorage.setItem('gymrat', '{oops')
   expect(loadData()).toEqual({ status: 'unreadable', raw: '{oops' })
   expect(localStorage.getItem('gymrat')).toBe('{oops')
+})
+
+test('opening old data keeps a copy under gymrat-v1 and does not replace an existing copy', () => {
+  const raw = JSON.stringify(fullDataV1)
+  localStorage.setItem('gymrat', raw)
+  expect(loadData()).toMatchObject({ status: 'ok', data: { version: 2, targets: fullDataV1.targets } })
+  expect([localStorage.getItem('gymrat'), localStorage.getItem('gymrat-v1')]).toEqual([raw, raw])
+  localStorage.setItem('gymrat', JSON.stringify({ ...fullDataV1, language: 'en' }))
+  expect(loadData()).toMatchObject({ status: 'ok' })
+  expect(localStorage.getItem('gymrat-v1')).toBe(raw)
+})
+
+test('current data makes no copy', () => {
+  saveData(fullData)
+  loadData()
+  expect(localStorage.getItem('gymrat-v1')).toBeNull()
+})
+
+test('unreadable old data stays untouched and shows recovery', () => {
+  const raw = JSON.stringify({ ...fullDataV1, swappedOut: ['made-up'] })
+  localStorage.setItem('gymrat', raw)
+  expect(loadData()).toEqual({ status: 'unreadable', raw })
+  expect([localStorage.getItem('gymrat'), localStorage.getItem('gymrat-v1')]).toEqual([raw, null])
 })
 
 test('failed write returns false', () => {
