@@ -1,0 +1,67 @@
+import { daysBetween, isDate } from './dates'
+
+export interface GarminDay { sleepMin?: number; hrv?: number; hrvLow?: number; hrvHigh?: number; battery?: number; restingHr?: number }
+export interface GarminStore { key: string; token?: { value: string; expires: number }; days: Record<string, GarminDay>; answered?: string; fetched?: number }
+export type Recording = { id: number; minutes: number; hr?: number; kcal?: number }
+export interface GarminActivity { id: number; name: string; start: string /* local 'YYYY-MM-DD HH:mm:ss' */; minutes: number; hr?: number; kcal?: number; strength: boolean }
+
+const KEYS = ['sleepMin', 'hrv', 'hrvLow', 'hrvHigh', 'battery', 'restingHr'] as const
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+
+export function parseDays(summaries: unknown, sleep: unknown, hrv: unknown): Record<string, GarminDay> {
+  const out: Record<string, GarminDay> = {}
+  const add = (list: unknown, pick: (e: Record<string, unknown>) => GarminDay) => {
+    if (!Array.isArray(list)) return
+    for (const item of list) {
+      const e = obj(item)
+      if (!e || !isDate(e.calendarDate)) continue
+      for (const [k, v] of Object.entries(pick(e))) if (v !== undefined) (out[e.calendarDate] ??= {})[k as keyof GarminDay] = v
+    }
+  }
+  add(obj(summaries)?.data, e => ({ restingHr: num(obj(e.heartRate)?.restingValue), battery: num(obj(e.bodyBattery)?.maxValue) }))
+  add(sleep, e => {
+    const s = num(e.sleepTimeSeconds)
+    return { sleepMin: s === undefined ? undefined : Math.round(s / 60) }
+  })
+  add(obj(hrv)?.hrvSummaries, e => ({
+    hrv: num(e.lastNightAvg),
+    hrvLow: num(obj(e.baseline)?.balancedLow),
+    hrvHigh: num(obj(e.baseline)?.balancedUpper),
+  }))
+  return out
+}
+
+export function mergeDays(old: Record<string, GarminDay>, fresh: Record<string, GarminDay>, today: string) {
+  const out: Record<string, GarminDay> = {}
+  for (const [d, v] of Object.entries({ ...old, ...fresh })) if (daysBetween(d, today) <= 400) out[d] = v
+  return out
+}
+
+export function readGarmin(raw: string | null): GarminStore | null {
+  let p: Record<string, unknown> | null
+  try { p = obj(raw && JSON.parse(raw)) } catch { return null }
+  if (!p || typeof p.key !== 'string' || !p.key) return null
+  const days: Record<string, GarminDay> = {}
+  for (const [d, v] of Object.entries(obj(p.days) ?? {})) {
+    const o = obj(v)
+    if (!isDate(d) || !o) continue
+    const day: GarminDay = {}
+    for (const k of KEYS) { const n = num(o[k]); if (n !== undefined) day[k] = n }
+    days[d] = day
+  }
+  const store: GarminStore = { key: p.key, days }
+  const t = obj(p.token)
+  if (t && typeof t.value === 'string' && t.value && typeof t.expires === 'number' && Number.isFinite(t.expires)) store.token = { value: t.value, expires: t.expires }
+  if (isDate(p.answered)) store.answered = p.answered
+  if (typeof p.fetched === 'number' && Number.isFinite(p.fetched)) store.fetched = p.fetched
+  return store
+}
+
+export function tokenExpiry(jwt: string): number | null {
+  try {
+    const exp = obj(JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))?.exp
+    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null
+  } catch { return null }
+}
