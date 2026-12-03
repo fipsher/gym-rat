@@ -30,7 +30,9 @@ function shape(v) {
 async function call(path, auth, method = 'GET') {
   let res
   try {
-    res = await fetch(base + path, { method, headers: { Authorization: auth, Accept: 'application/json', Origin: 'http://localhost:5173' } })
+    // The token answer is plain text, so asking for JSON there gets 406.
+    const accept = method === 'POST' ? '*/*' : 'application/json'
+    res = await fetch(base + path, { method, headers: { Authorization: auth, Accept: accept, Origin: 'http://localhost:5173' } })
   } catch {
     throw new Error(`${path.split('?')[0]} could not be reached`)
   }
@@ -57,7 +59,7 @@ try {
   answer = JSON.parse(text) // a JSON string or object; plain-text JWT stays as is
 } catch {}
 const token = typeof answer === 'string' ? answer : (answer?.token ?? answer?.accessToken ?? answer?.access_token)
-if (typeof token !== 'string') throw new Error('token answer has no token string')
+if (typeof token !== 'string' || !token) throw new Error('token answer has no token string')
 save('token-ok', { length: token.length, isJwt: /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) })
 
 const range = `startDate=${start}&endDate=${end}`
