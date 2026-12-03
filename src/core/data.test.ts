@@ -52,3 +52,11 @@ describe('broken fields refused', () => {
 test('a damaged undo copy is dropped, the rest is kept', () => {
   expect(parse({ undo: { version: 2 } })).toEqual({ ok: true, data: fullData })
 })
+
+test('a backup with a recording and an easier draft is valid; a bad recording is refused', () => {
+  const rec = { id: 7, minutes: 52, hr: 118, kcal: 310 }
+  const ok = { sessions: [{ ...fullData.sessions[0], garmin: rec }], draft: { ...fullData.draft, easier: true } }
+  expect(parse(ok)).toEqual({ ok: true, data: { ...fullData, ...ok } })
+  for (const garmin of [{ ...rec, id: 0 }, { ...rec, minutes: -1 }]) expect(parse({ sessions: [{ ...fullData.sessions[0], garmin }] })).toEqual(invalid)
+  expect(parse({ draft: { ...fullData.draft, easier: false } })).toEqual(invalid)
+})
