@@ -1,0 +1,9 @@
+name = "gym-rat-garmin"
+main = "garmin.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGINS = "https://fipsher.github.io,http://localhost:5173,http://localhost:4173"
+
+[observability]
+enabled = false
