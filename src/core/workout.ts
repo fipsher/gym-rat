@@ -1,6 +1,6 @@
 import { byId } from './catalogue'
 import { ageOn, daysBetween } from './dates'
-import { buildPlan, fillPlace, gymDayCount, hasGrip, refreshExtras, swapOptions } from './days'
+import { buildPlan, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
 import { firstValue, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
@@ -74,7 +74,7 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     day, items,
     missing: workout.filter(i => !i.id).map(i => i.place),
     adjusted: p.pain.length > 0 && workout.some(i => i.filled),
-    grip: p.focus.includes('climbing') && hasGrip(shown.map(i => i.id)),
+    grip: gripDay(p, shown),
     lighter: lighter.filter(t => items.some(i => i.ex.tags.includes(t))),
   }
 }

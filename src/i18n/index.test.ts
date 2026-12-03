@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { exercises, type ExerciseId } from '../core/catalogue'
+import { PLACES, THEMES } from '../core/days'
 import { content, formatDate, formatNumber, plural, strings } from '.'
 
 test('Ukrainian plurals', () => {
@@ -31,4 +32,10 @@ test('3–5 tips each, same count in both languages', () => {
 test('no jargon', () => {
   const all = JSON.stringify([strings, content], (_, v) => (typeof v === 'function' ? String(v) : v))
   expect(all).not.toMatch(/\bRPE\b|1RM|hypertroph|гіпертроф/i)
+})
+
+test('every theme and place has its own words, and training days are counted', () => {
+  for (const t of [strings.en, strings.uk]) for (const name of [...THEMES.map(x => t.theme[x]), ...PLACES.map(x => t.place[x])]) expect(name).toBeTruthy()
+  expect([1, 3, 4].map(n => plural('uk', 'trainingDays', n))).toEqual(['тренувальний день', 'тренувальні дні', 'тренувальні дні'])
+  expect([1, 3].map(n => plural('en', 'trainingDays', n))).toEqual(['training day', 'training days'])
 })

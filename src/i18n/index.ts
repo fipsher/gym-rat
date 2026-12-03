@@ -1,6 +1,8 @@
 import { en as contentEn } from '../content/en'
 import { uk as contentUk } from '../content/uk'
 import type { ExerciseId } from '../core/catalogue'
+import { gripDay } from '../core/days'
+import type { DayName, Plan, Profile } from '../core/types'
 import { useData } from '../store'
 import { en } from './en'
 import { uk } from './uk'
@@ -11,10 +13,11 @@ export const content = { en: contentEn, uk: contentUk }
 
 const locale = { en: 'en-GB', uk: 'uk-UA' }
 const forms = {
-  en: { sets: ['set', 'sets'], reps: ['rep', 'reps'], seconds: ['second', 'seconds'], workouts: ['workout', 'workouts'] },
+  en: { sets: ['set', 'sets'], reps: ['rep', 'reps'], seconds: ['second', 'seconds'], workouts: ['workout', 'workouts'], trainingDays: ['training day', 'training days'] },
   uk: {
     sets: ['підхід', 'підходи', 'підходів'], reps: ['повторення', 'повторення', 'повторень'],
     seconds: ['секунда', 'секунди', 'секунд'], workouts: ['тренування', 'тренування', 'тренувань'],
+    trainingDays: ['тренувальний день', 'тренувальні дні', 'тренувальних днів'],
   },
 }
 export type Counted = keyof typeof forms.en
@@ -46,9 +49,13 @@ export const textFor = (lang: Lang, id: string) => content[lang][id as ExerciseI
 
 export function useT() {
   const lang = useData().data.language
+  const dayName = (day: DayName, grip: boolean) => (grip && strings[lang].themeWithGrip[day]) || strings[lang].theme[day]
   return {
     t: strings[lang], lang,
     ex: (id: string) => textFor(lang, id),
+    dayName,
+    /** "Legs & glutes · Back & arms" */
+    planNames: (p: Profile, plan: Plan) => plan.days.map(d => dayName(d.theme, gripDay(p, d.items))).join(' · '),
     num: (n: number) => formatNumber(lang, n),
     date: (d: string, style: DateStyle) => formatDate(lang, d, style),
     plural: (kind: Counted, n: number) => plural(lang, kind, n),

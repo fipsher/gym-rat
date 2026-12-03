@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { byId } from '../core/catalogue'
+import { buildPlan, gymDayCount, mainLiftsToAsk } from '../core/days'
 import { parseWeight } from '../core/dose'
-import { buildPlan, mainLiftsToAsk } from '../core/select'
 import type { WeekDays } from '../core/types'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -12,7 +12,7 @@ import { WeekGrid } from './WeekGrid'
 const STEPS = 7
 
 export function Setup({ onDone }: { onDone(): void }) {
-  const { t, lang, ex, weekdays } = useT()
+  const { t, lang, ex, weekdays, planNames } = useT()
   const { update } = useData()
   const date = useToday()
   const [step, setStep] = useState(0)
@@ -30,9 +30,9 @@ export function Setup({ onDone }: { onDone(): void }) {
   const known = Object.fromEntries(lifts.map(id => [id, parseWeight(typed[id] ?? '', 0)]).filter(([, kg]) => kg))
   const badLift = lifts.some(id => typed[id]?.trim() && !parseWeight(typed[id], 0))
 
+  const planFor = (swappedOut: string[]) => buildPlan(toProfile(form, known), gymDayCount([{ from: date, days }]), swappedOut, date)
   const save = () => {
-    const profile = toProfile(form, known)
-    update(d => ({ ...d, profile, plan: buildPlan(profile, d.swappedOut, date), weeks: [{ from: date, days }] }))
+    update(d => ({ ...d, profile: toProfile(form, known), plan: planFor(d.swappedOut), weeks: [{ from: date, days }] }))
     onDone()
   }
 
@@ -84,7 +84,7 @@ export function Setup({ onDone }: { onDone(): void }) {
         <div><dt>{t.setup.focus}</dt><dd>{form.focus.map(f => t.focus[f]).join(', ')}</dd></div>
         <div><dt>{t.setup.style}</dt><dd>{form.style && t.style[form.style]}</dd></div>
         <div><dt>{t.setup.gymDays}</dt><dd>{days.gym.map(i => weekdays[i]).join(', ') || t.setup.youDecide}</dd></div>
-        <div><dt>{t.setup.workouts}</dt><dd>{t.setup.taking}</dd></div>
+        <div><dt>{t.setup.trainingDays}</dt><dd>{planNames(toProfile(form, known), planFor([]))}</dd></div>
       </dl>
       <p className="tip">{t.setup.readyTip}</p>
       <p className="tip">{t.setup.painNotice}</p>

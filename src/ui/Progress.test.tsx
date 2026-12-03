@@ -9,7 +9,7 @@ import { climberData, D, openApp, stored, useCleanApp } from './testing'
 useCleanApp()
 
 const press = (user: UserEvent, name: string | RegExp) => user.click(screen.getByRole('button', { name }))
-const session = (date: string, ...entries: Entry[]): Session => ({ date, letter: 'A', entries })
+const session = (date: string, ...entries: Entry[]): Session => ({ date, day: 'A', entries })
 const bench = (reps: number, value: number): Entry => ({ id: 'bench-press', sets: 3, reps, value })
 const sessions = [
   session('2026-09-01', { id: 'plank', sets: 2, reps: 0, value: 30 }), session('2026-11-20', bench(6, 40)),

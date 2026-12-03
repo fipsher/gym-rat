@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { fullData, strongClimber } from '../core/fixtures'
+import { fullData, fullDataV1, strongClimber } from '../core/fixtures'
 import { climberData, D, openApp, stored, useCleanApp } from './testing'
 
 useCleanApp()
@@ -23,13 +23,13 @@ test('language changes everywhere at once', async () => {
 })
 
 test('changing goals rebuilds the plan and keeps history', async () => {
-  const sessions = [{ date: '2026-12-01', letter: 'A' as const, entries: [{ id: 'squat', sets: 2, reps: 6, value: 40 }] }]
+  const sessions = [{ date: '2026-12-01', day: 'A' as const, entries: [{ id: 'squat', sets: 2, reps: 6, value: 40 }] }]
   const user = await me(climberData({ sessions }))
   await press(user, /Goals and style/)
   await press(user, 'Upper body'); await press(user, 'Climbing'); await press(user, 'Save')
   expect(screen.getByText('Choose at least one focus.')).toBeTruthy()
   await press(user, 'Glutes'); await press(user, 'Save')
-  expect([stored().profile!.focus, stored().plan!.A.legs, stored().sessions]).toEqual([['glutes'], 'hip-thrust', sessions])
+  expect([stored().profile!.focus, stored().plan!.days[0].theme, stored().sessions]).toEqual([['glutes'], 'legsGlutes', sessions])
 })
 
 test('body details keep known weights and are validated', async () => {
@@ -56,7 +56,7 @@ test('restore: bad and newer files say why and keep data; a good one asks first'
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   await user.upload(input, file('{oops'))
   expect(await screen.findByText(/not a Gym Rat backup/)).toBeTruthy()
-  await user.upload(input, file('{"version":2}'))
+  await user.upload(input, file('{"version":3}'))
   expect(await screen.findByText(/newer version/)).toBeTruthy()
   expect(confirm).not.toHaveBeenCalled()
   await user.upload(input, file(JSON.stringify(fullData)))
@@ -65,6 +65,13 @@ test('restore: bad and newer files say why and keep data; a good one asks first'
   confirm.mockReturnValue(true)
   await user.upload(input, file(JSON.stringify(fullData)))
   await waitFor(() => expect(stored()).toEqual(fullData))
+})
+
+test('a backup file from the old version can be restored', async () => {
+  const user = await me()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await user.upload(screen.getByLabelText('Restore a backup'), file(JSON.stringify(fullDataV1)))
+  await waitFor(() => expect(stored()).toMatchObject({ version: 2, targets: fullDataV1.targets, sessions: [{ day: 'A' }], plan: { days: [{}, {}] } }))
 })
 
 test('backup goes to the share sheet and is remembered only when not cancelled', async () => {

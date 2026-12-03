@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { daysBetween } from '../core/dates'
-import { doneOn, nextLetter } from '../core/schedule'
+import { doneOn, nextDay } from '../core/schedule'
 import { extrasDue } from '../core/select'
-import type { Data, Slot } from '../core/types'
+import type { Data } from '../core/types'
 import {
   acceptExtras, acceptHarder, declineExtras, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
@@ -14,36 +14,38 @@ import { ExercisePage } from './ExercisePage'
 import { Swap } from './Swap'
 
 export function Today() {
-  const { t, ex, date: day } = useT()
+  const { t, ex, dayName, date: format } = useT()
   const { data, update } = useData()
   const date = useToday()
-  const [open, setOpen] = useState<Slot | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
   const [swapping, setSwapping] = useState(false)
   const [again, setAgain] = useState(false)
   const [message, setMessage] = useState('')
 
   const draft = draftOn(data, date)
-  const { letter, items, missing, lighter } = todaysWorkout(data, date)
-  const item = items.find(i => i.slot === open)
+  const { day, items, missing, lighter, adjusted, grip } = todaysWorkout(data, date)
+  const { days } = data.plan!
+  const turn = days.findIndex(d => d.theme === day) + 1 // 0: no longer in the plan
+  const item = items.find(i => i.index === open)
   const page = item ? (swapping ? 'swap' : 'exercise') : 'list'
   const back = () => { setOpen(null); setSwapping(false) }
 
   if (item && swapping) return <main className="page" key={page}>
-    <Swap name={ex(item.ex.id).name} options={optionsFor(data, item.slot, date)} onBack={() => setSwapping(false)}
-      onPick={(id, forGood) => { update(d => (forGood ? swapForGood : swapToday)(d, item.slot, id, date)); setSwapping(false) }} />
+    <Swap name={ex(item.ex.id).name} options={optionsFor(data, item.index, date)} onBack={() => setSwapping(false)}
+      onPick={(id, forGood) => { update(d => (forGood ? swapForGood : swapToday)(d, item.index, id, date)); setSwapping(false) }} />
   </main>
   if (item) return <main className="page" key={item.ex.id}>
-    <ExercisePage item={item} onEdit={patch => update(d => editItem(d, item.slot, patch, date))} onSwap={() => setSwapping(true)} onBack={back} />
+    <ExercisePage item={item} onEdit={patch => update(d => editItem(d, item.index, patch, date))} onSwap={() => setSwapping(true)} onBack={back} />
   </main>
 
   if (doneOn(data, date) && !draft && !again) {
-    const next = previewWorkout(data, nextLetter(data), date, date)
+    const next = previewWorkout(data, nextDay(data), date, date)
     return <main className="page" key="done">
       <Heading>{t.today.doneTitle}</Heading>
       <p>{t.today.doneText}</p>
       {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
       <Notices />
-      <h2>{t.today.nextUp}: {t.today.workout(next.letter)}</h2>
+      <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       <Preview items={next.items} />
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
@@ -56,10 +58,11 @@ export function Today() {
     update(() => result.data)
   }
   return <main className="page" key="list">
-    <Heading>{t.today.workout(letter)}</Heading>
+    <Heading>{dayName(day, grip)}</Heading>
+    {turn > 0 && days.length > 1 && <p className="muted">{t.today.dayOf(turn, days.length)}</p>}
     <p className="muted">{t.today.progress(items.filter(i => i.done).length, items.length)}</p>
     {draft && draft.date < date && <div className="tip">
-      <p>{t.today.unfinished(day(draft.date, 'day'))}</p>
+      <p>{t.today.unfinished(format(draft.date, 'day'))}</p>
       <div className="two">
         <button type="button" className="choice" onClick={() => end(draft.date)}>{t.today.saveUnfinished}</button>
         <button type="button" className="choice" onClick={() => confirm(t.today.confirmRestart) && update(d => ({ ...d, draft: null }))}>{t.today.restart}</button>
@@ -68,9 +71,10 @@ export function Today() {
     <Notices />
     {lighter.some(x => x !== 'legs') && <p className="tip">{t.today.lighter.pull}</p>}
     {lighter.includes('legs') && <p className="tip">{t.today.lighter.legs}</p>}
-    {missing.length > 0 && <p className="tip">{t.today.missing(missing.map(s => t.slot[s]).join(', '))}</p>}
+    {adjusted && <p className="tip">{t.today.adjusted}</p>}
+    {missing.length > 0 && <p className="tip">{t.today.missing([...new Set(missing.map(p => t.place[p]))].join(', '))}</p>}
     <p className="cardio">{t.today.cardio}</p>
-    {items.map(i => <Row key={i.slot} item={i} onOpen={() => setOpen(i.slot)} onTick={() => update(d => editItem(d, i.slot, { done: !i.done }, date))} />)}
+    {items.map(i => <Row key={i.index} item={i} onOpen={() => setOpen(i.index)} onTick={() => update(d => editItem(d, i.index, { done: !i.done }, date))} />)}
     <button type="button" role="switch" aria-checked={draft?.short ?? false} className="switch" onClick={() => update(d => setShort(d, !draft?.short, date))}>
       <span><b>{t.today.short}</b><small className="muted">{t.today.shortText}</small></span><i />
     </button>

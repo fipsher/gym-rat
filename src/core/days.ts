@@ -133,4 +133,6 @@ export const mainLiftsToAsk = (p: Profile): string[] =>
 
 export const placeOf = (id: string): Place => PLACES.find(place => candidates[place].includes(id)) ?? 'core'
 
+/** The day's name mentions grip work only for someone who climbs. */
+export const gripDay = (p: Profile, items: { id: string | null }[]) => p.focus.includes('climbing') && hasGrip(items.map(i => i.id))
 export const hasGrip = (ids: (string | null)[]) => ids.some(id => id && [...candidates.grip, ...candidates.gripMore].includes(id))

@@ -1,4 +1,4 @@
-import type { Activity, Experience, Feedback, Focus, Muscle, Pain, Slot, Style } from '../core/types'
+import type { Activity, DayName, Experience, Feedback, Focus, Muscle, Pain, Place, Style } from '../core/types'
 
 export const en = {
   tabs: { today: 'Today', calendar: 'Calendar', progress: 'Progress', me: 'Me' },
@@ -13,7 +13,18 @@ export const en = {
   experience: ['Just starting', 'A few months', 'About a year', 'Longer'] as Record<Experience, string>,
   pain: { knee: 'Knee', lowerBack: 'Lower back', shoulder: 'Shoulder', elbow: 'Elbow', wrist: 'Wrist', fingers: 'Fingers' } as Record<Pain, string>,
   feedback: { easy: 'Easy', good: 'Good', hard: 'Hard' } as Record<Feedback, string>,
-  slot: { legs: 'legs', push: 'push', pull: 'pull', focus1: 'first extra', focus2: 'second extra', core: 'core' } as Record<Slot, string>,
+  theme: {
+    fullBody: 'Full body', legsGlutes: 'Legs & glutes', legsCore: 'Legs & core', glutes: 'Glutes', backArms: 'Back & arms', backLegs: 'Back & legs',
+    back: 'Back', backUpper: 'Back', chest: 'Chest', chestShoulders: 'Chest & shoulders', chestShouldersArms: 'Chest, shoulders & arms',
+    shouldersArms: 'Shoulders & arms', upperBody: 'Upper body', A: 'Workout A', B: 'Workout B',
+  } as Record<DayName, string>,
+  themeWithGrip: { back: 'Back & grip', backUpper: 'Back & grip', backLegs: 'Back, legs & grip' } as Partial<Record<DayName, string>>,
+  place: {
+    squat: 'squat', hip: 'hips', hinge: 'back of thighs', oneLeg: 'one leg', glute: 'glutes', legPress: 'leg press', legCurl: 'leg curl', calves: 'calves',
+    chest: 'chest', incline: 'upper chest', chestMore: 'more chest', shoulders: 'shoulders', side: 'side of shoulders', rear: 'back of shoulders',
+    pulldown: 'pulldown', pullUp: 'pull-up', row: 'row', rowMore: 'second row', biceps: 'biceps', hammer: 'more biceps', triceps: 'triceps', tricepsMore: 'more triceps',
+    grip: 'grip', gripMore: 'more grip', core: 'core', hangingCore: 'hanging core',
+  } as Record<Place, string>,
   muscle: {
     trapezius: 'upper back', 'upper-back': 'back', 'lower-back': 'lower back', chest: 'chest', biceps: 'biceps', triceps: 'triceps',
     forearm: 'forearms', 'back-deltoids': 'back of shoulders', 'front-deltoids': 'shoulders', abs: 'abs', obliques: 'side of core',
@@ -52,7 +63,7 @@ export const en = {
     knownSkip: 'I don’t know, skip',
     weekTitle: 'Your usual week', weekText: 'Tap the days. Nothing here is a promise.',
     noGymDays: 'No fixed gym days, I’ll decide as I go',
-    readyTitle: 'Your plan is ready', gymDays: 'Gym days', youDecide: 'You decide', workouts: 'Workouts', taking: 'A and B, taking turns',
+    readyTitle: 'Your plan is ready', gymDays: 'Gym days', youDecide: 'You decide', trainingDays: 'Training days, taking turns',
     readyTip: 'The first 2 or 3 workouts are deliberately light. Tap Easy, Good or Hard after each exercise and the app finds your level.',
     painNotice: 'Stop if it hurts. If pain lasts, see a doctor or physio. This app does not give medical advice.',
     toCalendar: 'See my calendar',
@@ -63,12 +74,13 @@ export const en = {
   },
 
   today: {
-    workout: (l: string) => `Workout ${l}`,
+    dayOf: (n: number, of: number) => `Day ${n} of ${of}`,
     progress: (done: number, of: number) => `${done} of ${of} done. Tap an exercise to open it.`,
     cardio: 'First: 5 minutes of easy cardio',
     short: 'Short on time', shortText: 'Keeps the four most important exercises',
     lighter: { pull: 'Fewer pulling and grip sets: climbing is the next day.', legs: 'Fewer leg sets: dance is the next day.' },
-    missing: (slots: string) => `Left out because nothing suitable remains with your painful areas: ${slots}.`,
+    adjusted: 'Adjusted for your painful areas.',
+    missing: (places: string) => `Left out because nothing suitable remains with your painful areas: ${places}.`,
     markDone: (name: string) => `Mark ${name} as done`,
     finish: 'Finish workout', nothingTicked: 'Nothing is ticked yet. Tick what you did, then finish.',
     doneTitle: 'Done for today', doneText: 'Well done. Your weights are updated for next time.', undo: 'Undo', undoLast: 'Undo the last finished workout',
@@ -106,16 +118,17 @@ export const en = {
     nothing: 'Nothing planned', done: 'done', missed: 'missed', planned: 'planned',
     move: 'Move', skip: 'Skip', addGym: '+ Add gym', tapToggle: 'Tap to add or remove',
     showExercises: 'Show exercises', hideExercises: 'Hide exercises',
-    moving: (l: string) => `Moving workout ${l}. Tap the new day in the calendar.`,
+    moving: (name: string) => `Moving “${name}”. Tap the new day in the calendar.`,
     refusedPast: 'Pick today or a later day.', refusedGym: 'There is already a gym day there. Pick another day.',
     moved: (day: string) => `Moved to ${day}. Your usual week stays the same.`,
-    skipped: (l: string, day: string) => `Skipped. Workout ${l} moves to ${day}.`,
-    skippedNoDay: (l: string) => `Skipped. Workout ${l} waits for your next gym day.`,
-    added: (l: string) => `Gym added. Workout ${l} is planned for this day.`,
+    skipped: (name: string, day: string) => `Skipped. “${name}” moves to ${day}.`,
+    skippedNoDay: (name: string) => `Skipped. “${name}” waits for your next gym day.`,
+    added: (name: string) => `Gym added. “${name}” is planned for this day.`,
     missedNote: 'Missed workouts are simply next in line.',
     changeWeek: 'Change my usual week', startFrom: 'Start from', tomorrow: 'Tomorrow', nextMonday: 'Next Monday',
     replaceWarning: 'This replaces planned days after that date, including ones you moved by hand. History and weights stay.',
     saveWeek: 'Save new week', weekSaved: (day: string) => `Saved. Your new week starts on ${day}. Past workouts and your weights are unchanged.`,
+    nowDays: (count: string, names: string) => `You now have ${count}: ${names}.`,
   },
 
   progress: {

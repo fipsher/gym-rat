@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { byId } from '../core/catalogue'
 import { ACTIVITIES } from '../core/data'
 import { addDays, weekday } from '../core/dates'
-import { activitiesOn, changeWeek, dayStatus, letterOn, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
-import { draftOn, previewWorkout, todaysWorkout } from '../core/workout'
+import { gripDay } from '../core/days'
+import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
+import type { Session } from '../core/types'
+import { draftOn, previewWorkout, saveWeek, todaysWorkout } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, useToday } from './common'
@@ -14,7 +16,7 @@ const firstOf = (date: string) => `${date.slice(0, 7)}-01`
 const nextMonth = (first: string) => firstOf(addDays(first, 31))
 
 export function Calendar() {
-  const { t, date: format, weekdays } = useT()
+  const { t, dayName, date: format, weekdays } = useT()
   const { data, update } = useData()
   const today = useToday()
   const [sel, setSel] = useState(today)
@@ -26,11 +28,16 @@ export function Calendar() {
   const day = (d: string) => format(d, 'day')
   const select = (d: string) => { setSel(d); setShowList(false) }
 
-  if (editingWeek) return <WeekEditor onBack={() => setEditingWeek(false)} onSaved={from => {
-    setEditingWeek(false); select(from); setMonth(firstOf(from)); setMessage(t.calendar.weekSaved(day(from)))
+  if (editingWeek) return <WeekEditor onBack={() => setEditingWeek(false)} onSaved={(from, newDays) => {
+    setEditingWeek(false); select(from); setMonth(firstOf(from)); setMessage([t.calendar.weekSaved(day(from)), newDays].join(' '))
   }} />
 
-  const letter = letterOn(data, sel, today)
+  const turn = dayOn(data, sel, today)
+  const upcoming = turn === null ? null : sel === today && draftOn(data, sel) ? todaysWorkout(data, sel) : previewWorkout(data, turn, sel, today)
+  const name = upcoming ? dayName(upcoming.day, upcoming.grip) : ''
+  const lighter = upcoming ? lighterTags(data, sel) : []
+  // Grip work that was left unticked still belongs to the day's name.
+  const doneName = (s: Session) => dayName(s.day, gripDay(data.profile!, [...s.entries, ...data.plan!.days.filter(x => x.theme === s.day).flatMap(x => x.items)]))
   const status = dayStatus(data, sel, today)
   const plans = activitiesOn(data, sel)
   const done = data.sessions.filter(s => s.date === sel)
@@ -47,19 +54,18 @@ export function Calendar() {
   const skip = () => {
     const after = skipGym(data, sel)
     update(() => after)
-    const next = Array.from({ length: 60 }, (_, i) => addDays(sel, i + 1)).find(d => letterOn(after, d, today))
-    setMessage(next ? t.calendar.skipped(letter!, day(next)) : t.calendar.skippedNoDay(letter!))
+    const next = Array.from({ length: 60 }, (_, i) => addDays(sel, i + 1)).find(d => dayOn(after, d, today) !== null)
+    setMessage(next ? t.calendar.skipped(name, day(next)) : t.calendar.skippedNoDay(name))
   }
   const addGym = () => {
     const after = toggleActivity(data, sel, 'gym')
     update(() => after)
-    setMessage(t.calendar.added(letterOn(after, sel, today)!))
+    const added = previewWorkout(after, dayOn(after, sel, today)!, sel, today)
+    setMessage(t.calendar.added(dayName(added.day, added.grip)))
   }
 
   const days: string[] = []
   for (let d = month; d < nextMonth(month); d = addDays(d, 1)) days.push(d)
-  const upcoming = letter && (sel === today && draftOn(data, sel) ? todaysWorkout(data, sel) : previewWorkout(data, letter, sel, today))
-  const lighter = letter ? lighterTags(data, sel) : []
 
   return <main className="page" key="calendar">
     <div role="status">{message && <p className="ok">{message}</p>}</div>
@@ -87,15 +93,15 @@ export function Calendar() {
     </div>
 
     {moving ? <div className="tip">
-      <p><b>{t.calendar.moving(letter!)}</b></p>
+      <p><b>{t.calendar.moving(name)}</b></p>
       <button type="button" className="quiet" onClick={() => { setMoving(false); setMessage('') }}>{t.cancel}</button>
     </div> : <div className="box">
       <h2>{day(sel)}</h2>
       <div className="rows">
         {!plans.length && !done.length && <p className="muted">{t.calendar.nothing}</p>}
         {ACTIVITIES.filter(a => a !== 'gym' && plans.includes(a)).map(a => <p key={a}><b>{t.activity[a]}</b></p>)}
-        {done.map((s, i) => <p key={i}><b>{t.activity.gym}: {t.today.workout(s.letter)}</b><span className="muted">✓ {t.calendar.done}</span></p>)}
-        {!done.length && plans.includes('gym') && <p><b>{t.activity.gym}{letter && `: ${t.today.workout(letter)}`}</b>{status === 'missed' && <span className="muted">{t.calendar.missed}</span>}</p>}
+        {done.map((s, i) => <p key={i}><b>{t.activity.gym}: {doneName(s)}</b><span className="muted">✓ {t.calendar.done}</span></p>)}
+        {!done.length && plans.includes('gym') && <p><b>{t.activity.gym}{name && `: ${name}`}</b>{status === 'missed' && <span className="muted">{t.calendar.missed}</span>}</p>}
       </div>
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}
@@ -118,13 +124,20 @@ export function Calendar() {
   </main>
 }
 
-function WeekEditor({ onBack, onSaved }: { onBack(): void; onSaved(from: string): void }) {
-  const { t } = useT()
+function WeekEditor({ onBack, onSaved }: { onBack(): void; onSaved(from: string, newDays?: string): void }) {
+  const { t, planNames, plural } = useT()
   const { data, update } = useData()
   const today = useToday()
   const [days, setDays] = useState(data.weeks.at(-1)?.days ?? { gym: [], climbing: [], dance: [], sport: [] })
   const [monday, setMonday] = useState(false)
   const from = monday ? nextMonday(today) : addDays(today, 1)
+  const plan = saveWeek(data, days, from, today).plan!
+  const names = planNames(data.profile!, plan)
+  const count = plan.days.length
+  const save = () => {
+    update(d => saveWeek(d, days, from, today))
+    onSaved(from, count === data.plan!.days.length ? undefined : t.calendar.nowDays(`${count} ${plural('trainingDays', count)}`, names))
+  }
   return <main className="page" key="week">
     <button type="button" className="back" onClick={onBack}>‹ {t.back}</button>
     <Heading>{t.calendar.changeWeek}</Heading>
@@ -134,7 +147,8 @@ function WeekEditor({ onBack, onSaved }: { onBack(): void; onSaved(from: string)
       <Choice on={!monday} onClick={() => setMonday(false)}>{t.calendar.tomorrow}</Choice>
       <Choice on={monday} onClick={() => setMonday(true)}>{t.calendar.nextMonday}</Choice>
     </div>
+    <dl className="box rows"><div><dt>{t.setup.trainingDays}</dt><dd>{names}</dd></div></dl>
     <p className="muted">{t.calendar.replaceWarning}</p>
-    <button type="button" className="main" onClick={() => { update(d => changeWeek(d, days, from)); onSaved(from) }}>{t.calendar.saveWeek}</button>
+    <button type="button" className="main" onClick={save}>{t.calendar.saveWeek}</button>
   </main>
 }
