@@ -1,0 +1,62 @@
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
+import { emptyData, parseData } from './core/data'
+import type { Data } from './core/types'
+
+const KEY = 'gymrat'
+
+export function loadData(): { status: 'new' } | { status: 'ok'; data: Data } | { status: 'unreadable'; raw: string } {
+  let raw: string | null = null
+  try { raw = localStorage.getItem(KEY) } catch { /* storage blocked: the first save shows the error */ }
+  if (raw === null) return { status: 'new' }
+  const parsed = parseData(raw)
+  return parsed.ok ? { status: 'ok', data: parsed.data } : { status: 'unreadable', raw }
+}
+
+/** False when the browser refused the write. */
+export function saveData(d: Data): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch { return false }
+}
+
+export const backupFile = (d: Data, date: string) =>
+  new File([JSON.stringify({ ...d, undo: null })], `gym-rat-${date}.json`, { type: 'application/json' })
+
+interface Store { data: Data; update(fn: (d: Data) => Data): void; saveFailed: boolean }
+const Context = createContext<Store | null>(null)
+
+export function DataProvider({ initial, children }: { initial: Data; children: ReactNode }) {
+  const [data, setData] = useState(initial)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const latest = useRef(initial)
+  const asked = useRef(false)
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY && e.key !== null) return
+      const loaded = loadData()
+      // Another tab runs a newer version: start over rather than overwrite what it wrote.
+      if (loaded.status === 'unreadable') return location.reload()
+      latest.current = loaded.status === 'ok' ? loaded.data : emptyData(latest.current.language)
+      setData(latest.current)
+    }
+    addEventListener('storage', onStorage)
+    return () => removeEventListener('storage', onStorage)
+  }, [])
+
+  const update = (fn: (d: Data) => Data) => {
+    latest.current = fn(latest.current)
+    const saved = saveData(latest.current)
+    setData(latest.current)
+    setSaveFailed(!saved)
+    if (saved && !asked.current) {
+      asked.current = true
+      navigator.storage?.persist?.().catch(() => {})
+    }
+  }
+  return <Context value={{ data, update, saveFailed }}>{children}</Context>
+}
+
+export function useData(): Store {
+  const store = use(Context)
+  if (!store) throw new Error('useData outside DataProvider')
+  return store
+}
