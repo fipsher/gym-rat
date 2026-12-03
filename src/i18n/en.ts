@@ -6,6 +6,8 @@ export const en = {
   kg: 'kg', cm: 'cm', secondsShort: 's', repsShort: 'reps',
   saveFailed: 'Your changes are not being saved. Free up space on this phone, then make any change to try again. Make a backup in Me before closing the app.',
 
+  update: { ready: 'A new version is ready. Your ticks, weights and history stay.', now: 'Update now' },
+
   activity: { gym: 'Gym', climbing: 'Climbing', dance: 'Dance', sport: 'Other sport' } as Record<Activity, string>,
   focus: { upper: 'Upper body', climbing: 'Climbing', glutes: 'Glutes', back: 'Back', arms: 'Arms', legs: 'Legs', core: 'Core', allRound: 'All-round' } as Record<Focus, string>,
   style: { stronger: 'Get stronger', shape: 'Shape and tone' } as Record<Style, string>,

@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // 'prompt' without ever calling the update: a new version waits until the next launch, never mid-workout.
+      // A new version waits for "Update now" (src/ui/Update.tsx) or a full restart; it never switches by itself.
       registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,txt}'] },
       manifest: {

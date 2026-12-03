@@ -29,7 +29,7 @@ p { margin: 4px 0; }
 .tip .two { margin-top: 8px; }
 .ok { background: var(--ink); color: #fff; }
 .error, .save-error { background: #fdeaea; color: #8c1d1d; }
-.save-error { margin: calc(8px + env(safe-area-inset-top)) 14px 0; }
+.save-error, .update { margin: calc(8px + env(safe-area-inset-top)) 14px 0; }
 
 .main { display: block; width: 100%; background: var(--green); color: #fff; text-align: center; font-weight: 600; font-size: 18px; border-radius: 15px; padding: 15px; margin-top: 14px; }
 .quiet { display: block; width: 100%; text-align: center; color: var(--green); font-weight: 600; padding: 12px; margin-top: 6px; cursor: pointer; }

@@ -10,6 +10,7 @@ import { Progress } from './Progress'
 import { Recovery } from './Recovery'
 import { Setup } from './Setup'
 import { Today } from './Today'
+import { Update } from './Update'
 
 const TABS: Tab[] = ['today', 'calendar', 'progress', 'me']
 
@@ -33,6 +34,7 @@ function Shell() {
   if (!data.profile) return <>{error}<Setup onDone={() => setTab('calendar')} /></>
   return <>
     {error}
+    {tab === 'today' && !saveFailed && <Update />}
     {tab === 'today' ? <Today key={taps} /> : tab === 'calendar' ? <Calendar key={taps} /> : tab === 'progress' ? <Progress key={taps} /> : <Me key={taps} />}
     <nav className="tabs">{TABS.map(x =>
       <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => { leaveField(); setTab(x); setTaps(taps + 1) }}>{t.tabs[x]}</button>)}</nav>
