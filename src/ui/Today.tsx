@@ -1,0 +1,123 @@
+import { useState } from 'react'
+import { daysBetween } from '../core/dates'
+import { doneOn, nextLetter } from '../core/schedule'
+import { extrasDue } from '../core/select'
+import type { Data, Slot } from '../core/types'
+import {
+  acceptExtras, acceptHarder, declineExtras, dismissNotice, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+} from '../core/workout'
+import { useT } from '../i18n'
+import { useData } from '../store'
+import { Heading, useDose, useSaveBackup, useToday } from './common'
+import { Demo } from './Demo'
+import { ExercisePage } from './ExercisePage'
+import { Swap } from './Swap'
+
+export function Today() {
+  const { t, ex } = useT()
+  const { data, update } = useData()
+  const date = useToday()
+  const [open, setOpen] = useState<Slot | null>(null)
+  const [swapping, setSwapping] = useState(false)
+  const [again, setAgain] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const { letter, items, missing, lighter } = todaysWorkout(data, date)
+  const item = items.find(i => i.slot === open)
+  const page = item ? (swapping ? 'swap' : 'exercise') : 'list'
+  const back = () => { setOpen(null); setSwapping(false) }
+
+  if (item && swapping) return <main className="page" key={page}>
+    <Swap name={ex(item.ex.id).name} options={optionsFor(data, item.slot, date)} onBack={() => setSwapping(false)}
+      onPick={(id, forGood) => { update(d => (forGood ? swapForGood : swapToday)(d, item.slot, id)); setSwapping(false) }} />
+  </main>
+  if (item) return <main className="page" key={item.ex.id}>
+    <ExercisePage item={item} onEdit={patch => update(d => editItem(d, item.slot, patch))} onSwap={() => setSwapping(true)} onBack={back} />
+  </main>
+
+  if (doneOn(data, date) && !data.draft && !again) {
+    const next = previewWorkout(data, nextLetter(data), date)
+    return <main className="page" key="done">
+      <Heading>{t.today.doneTitle}</Heading>
+      <p>{t.today.doneText}</p>
+      {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
+      <Notices />
+      <h2>{t.today.nextUp}: {t.today.workout(next.letter)}</h2>
+      <Preview items={next.items} />
+      <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
+    </main>
+  }
+
+  const end = () => {
+    const result = finish(data, date)
+    if ('error' in result) return setMessage(t.today.nothingTicked)
+    setMessage(''); setAgain(false)
+    update(() => result.data)
+  }
+  return <main className="page" key="list">
+    <Heading>{t.today.workout(letter)}</Heading>
+    <p className="muted">{t.today.progress(items.filter(i => i.done).length, items.length)}</p>
+    <Notices />
+    {lighter.some(x => x !== 'legs') && <p className="tip">{t.today.lighter.pull}</p>}
+    {lighter.includes('legs') && <p className="tip">{t.today.lighter.legs}</p>}
+    {missing.length > 0 && <p className="tip">{t.today.missing(missing.map(s => t.slot[s]).join(', '))}</p>}
+    <p className="cardio">{t.today.cardio}</p>
+    {items.map(i => <Row key={i.slot} item={i} onOpen={() => setOpen(i.slot)} onTick={() => update(d => editItem(d, i.slot, { done: !i.done }))} />)}
+    <button type="button" role="switch" aria-checked={data.draft?.short ?? false} className="switch" onClick={() => update(d => setShort(d, !d.draft?.short))}>
+      <span><b>{t.today.short}</b><small className="muted">{t.today.shortText}</small></span><i />
+    </button>
+    {message && <p className="error" role="alert">{message}</p>}
+    <button type="button" className="main" onClick={end}>{t.today.finish}</button>
+  </main>
+}
+
+function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): void }) {
+  const { t, ex } = useT()
+  const dose = useDose()
+  const { name } = ex(item.ex.id)
+  return <div className={`exercise ${item.done ? 'done' : ''}`}>
+    <button type="button" className="open" onClick={onOpen}>
+      <Demo id={item.ex.id} still />
+      <span className="grow"><b>{name}</b><span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value)}</span></span>
+      <span className="arrow" aria-hidden>›</span>
+    </button>
+    <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>
+  </div>
+}
+
+/** Read-only list of exercises, also used by the calendar. */
+export function Preview({ items }: { items: Pick<Item, 'ex' | 'sets' | 'reps' | 'value'>[] }) {
+  const { ex } = useT()
+  const dose = useDose()
+  return <ul className="box rows plain">{items.map(i =>
+    <li key={i.ex.id}><span>{ex(i.ex.id).name}</span><b className="right">{dose(i.ex.id, i.sets, i.reps, i.value)}</b></li>)}</ul>
+}
+
+/** Nothing to back up before the first workout; after that, once a month. */
+const backupDue = (d: Data, date: string) => {
+  const since = [d.lastBackup, d.reminded, d.sessions[0]?.date].filter(x => x != null).sort().at(-1)
+  return !!since && d.sessions.length > 0 && daysBetween(since, date) >= 30
+}
+
+function Notices() {
+  const { t, ex } = useT()
+  const { data, update } = useData()
+  const date = useToday()
+  const saveBackup = useSaveBackup()
+  const ask = (key: string, text: string, yes: [string, () => void], no?: [string, () => void]) => <div className="tip" key={key}>
+    <p>{text}</p>
+    <div className="two"><button type="button" className="choice" onClick={yes[1]}>{yes[0]}</button>{no && <button type="button" className="choice" onClick={no[1]}>{no[0]}</button>}</div>
+  </div>
+  return <>
+    {data.notices.map(n => {
+      const [from, to] = [ex(n.from).name, ex(n.to).name]
+      const dismiss = () => update(d => dismissNotice(d, n))
+      return n.kind === 'easier' ? ask(n.from, t.today.easier(from, to), [t.today.ok, dismiss])
+        : ask(n.from, t.today.offerHarder(from, to), [t.today.tryIt, () => update(d => acceptHarder(d, n))], [t.today.notNow, dismiss])
+    })}
+    {!data.draft && extrasDue(data.plan!, date) && ask('extras', t.today.extras,
+      [t.today.refresh, () => update(d => acceptExtras(d, date))], [t.today.keep, () => update(d => declineExtras(d, date))])}
+    {backupDue(data, date) && ask('backup', t.today.backup,
+      [t.today.backupNow, () => void saveBackup()], [t.today.later, () => update(d => ({ ...d, reminded: date }))])}
+  </>
+}

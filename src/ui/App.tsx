@@ -6,6 +6,7 @@ import type { Tab } from './common'
 import { Install, shouldInstallFirst } from './Install'
 import { Recovery } from './Recovery'
 import { Setup } from './Setup'
+import { Today } from './Today'
 
 const TABS: Tab[] = ['today', 'calendar', 'progress', 'me']
 
@@ -28,7 +29,7 @@ function Shell() {
   if (!data.profile) return <>{error}<Setup onDone={() => setTab('calendar')} /></>
   return <>
     {error}
-    <main className="page" key={tab} />
+    {tab === 'today' ? <Today /> : <main className="page" key={tab} />}
     <nav className="tabs">{TABS.map(x =>
       <button key={x} type="button" aria-current={x === tab ? 'page' : undefined} onClick={() => setTab(x)}>{t.tabs[x]}</button>)}</nav>
   </>

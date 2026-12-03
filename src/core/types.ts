@@ -68,6 +68,8 @@ export interface Data {
   draft: Draft | null
   measurements: Measurement[]
   lastBackup: string | null
+  /** When the backup reminder was last dismissed. */
+  reminded: string | null
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]
 }

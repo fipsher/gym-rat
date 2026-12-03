@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { byId } from '../core/catalogue'
 import { parseData } from '../core/data'
 import { today } from '../core/dates'
 import type { Data } from '../core/types'
+import { CARRY_SECONDS, isHelp, isLoaded } from '../core/dose'
 import { useT } from '../i18n'
+import { backupFile, useData } from '../store'
 
 export type Tab = 'today' | 'calendar' | 'progress' | 'me'
 
@@ -62,4 +65,26 @@ export async function saveFile(file: File): Promise<boolean> {
   Object.assign(document.createElement('a'), { href: url, download: file.name }).click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
   return true
+}
+
+/** Saves a backup and remembers when; a cancelled share sheet changes nothing. */
+export function useSaveBackup(): () => Promise<void> {
+  const { data, update } = useData()
+  const { t } = useT()
+  const date = useToday()
+  return async () => {
+    try { if (await saveFile(backupFile(data, date))) update(d => ({ ...d, lastBackup: date })) } catch { alert(t.me.shareFailed) }
+  }
+}
+
+/** "3 × 6 reps, 37.5 kg", for a planned or a finished exercise. */
+export function useDose() {
+  const { t, num } = useT()
+  const load = (id: string, value: number) => (isHelp(byId[id]) ? t.today.helpShort(num(value)) : `${num(value)} ${t.kg}`)
+  return (id: string, sets: number, reps: number, value: number) => {
+    const { kind } = byId[id]
+    const counted = reps || (kind === 'W' ? value : 0)
+    const amount = counted ? `${num(counted)} ${t.repsShort}` : `${num(kind === 'H' ? value : CARRY_SECONDS)} ${t.secondsShort}`
+    return `${num(sets)} × ${amount}${isLoaded(byId[id]) ? `, ${load(id, value)}` : ''}`
+  }
 }

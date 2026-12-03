@@ -29,6 +29,6 @@ export const fullData: Data = {
     items: { legs: { done: true, value: 32.5, feedback: 'hard' }, core: { done: false, swap: 'dead-bug' } },
   },
   measurements: [{ date: '2026-12-01', weightKg: 79.5, waist: 82 }],
-  lastBackup: '2026-11-20', undo: null,
+  lastBackup: '2026-11-20', reminded: null, undo: null,
   notices: [{ kind: 'easier', from: 'pull-up', to: 'assisted-pull-up' }],
 }

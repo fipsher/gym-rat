@@ -10,7 +10,7 @@ export const FOCUSES: readonly Focus[] = ['upper', 'climbing', 'glutes', 'back',
 
 export const emptyData = (language: 'en' | 'uk'): Data => ({
   version: 1, language, profile: null, plan: null, targets: {}, swappedOut: [], weeks: [], days: {},
-  sessions: [], draft: null, measurements: [], lastBackup: null, undo: null, notices: [],
+  sessions: [], draft: null, measurements: [], lastBackup: null, reminded: null, undo: null, notices: [],
 })
 
 type Check = (v: unknown) => boolean
@@ -54,6 +54,7 @@ const dataShape = shape({
   })),
   measurements: list(shape({ date: isDate, weightKg: maybe(num), waist: maybe(num), hips: maybe(num), arm: maybe(num) })),
   lastBackup: orNull(isDate),
+  reminded: orNull(isDate),
   notices: list(shape({ kind: oneOf('easier', 'offerHarder'), from: exercise, to: exercise })),
 })
 const valid = (v: unknown) => dataShape(v) && ((v as Data).profile === null) === ((v as Data).plan === null)
