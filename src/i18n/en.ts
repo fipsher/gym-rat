@@ -157,9 +157,22 @@ export const en = {
     reset: 'Full reset', backupFirst: 'Save a backup first', confirmReset: 'Reset everything on this phone? This cannot be undone.',
     resetText: 'Removes your plan, goals, weights, history, measurements and calendar from this phone, and starts setup again. Backup files you saved stay.',
     credits: 'Credits',
+    garmin: 'Garmin',
     creditsArt: 'Exercise drawings: Workout Guide by Bryl Lim, based on Everkinetic, licensed CC BY-SA 4.0. Changes: colours and choice of frames.',
     creditsMap: 'Muscle map: react-body-highlighter, MIT licence.', creditsVideo: 'Videos belong to their authors and play from YouTube.',
     notMedical: 'General training information, not medical advice.',
+  },
+
+  garmin: {
+    title: 'Garmin',
+    intro: 'See your sleep, HRV, Body Battery and resting heart rate next to your workouts. Gym Rat only reads from Garmin.',
+    hrv: 'HRV: heart rate variability. Lower than usual often means you have not recovered.',
+    link: 'Create a key in Garmin Connect', field: 'Garmin key', connect: 'Connect', connecting: 'Connecting…',
+    note: 'The key stays on this phone and is not in backups. You can delete it in Garmin Connect at any time.',
+    connected: (day: string) => `Connected. Last data: ${day}`, newKey: 'Paste a new key', disconnect: 'Disconnect',
+    confirmDisconnect: 'Disconnect Garmin? The numbers from Garmin are removed from this phone. Your workouts stay.',
+    keyRefused: 'Garmin no longer accepts this key. Create a new one in Garmin Connect and paste it here.',
+    unreachable: 'Could not reach Garmin. The numbers shown may be out of date.',
   },
 
   food: {

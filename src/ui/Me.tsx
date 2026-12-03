@@ -4,11 +4,12 @@ import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, RestoreBackup, useSaveBackup, useToday } from './common'
 import { Food } from './Food'
+import { GarminSetup } from './Garmin'
 import { bodyErrors, BodyFields, ExperienceFields, goalErrors, GoalFields, toForm, toProfile } from './ProfileFields'
 import { Refresh } from './Update'
 
 type Part = 'goals' | 'body' | 'pain'
-type Page = Part | 'swapped' | 'food' | 'credits'
+type Page = Part | 'swapped' | 'food' | 'garmin' | 'credits'
 
 export function Me() {
   const { t, lang, date: format } = useT()
@@ -20,7 +21,7 @@ export function Me() {
 
   if (page) return <main className="page" key={page}>
     <button type="button" className="back" onClick={() => back()}>‹ {t.back}</button>
-    {page === 'food' ? <Food /> : page === 'swapped' ? <SwappedOut /> : page === 'credits' ? <Credits /> : <Edit part={page} onSaved={() => back(t.me.saved)} />}
+    {page === 'food' ? <Food /> : page === 'swapped' ? <SwappedOut /> : page === 'garmin' ? <GarminSetup /> : page === 'credits' ? <Credits /> : <Edit part={page} onSaved={() => back(t.me.saved)} />}
   </main>
 
   const link = (p: Page, label: string) => <button type="button" className="link" onClick={() => setPage(p)}>{label}<span aria-hidden>›</span></button>
@@ -35,7 +36,7 @@ export function Me() {
       </div>
     </div>
     <div className="box rows">
-      {link('goals', t.me.goals)}{link('body', t.me.body)}{link('pain', t.me.pain)}{link('swapped', t.me.swappedOut)}{link('food', t.me.food)}{link('credits', t.me.credits)}
+      {link('goals', t.me.goals)}{link('body', t.me.body)}{link('pain', t.me.pain)}{link('swapped', t.me.swappedOut)}{link('garmin', t.me.garmin)}{link('food', t.me.food)}{link('credits', t.me.credits)}
     </div>
     <div className="box">
       <h2>{t.me.backup}</h2>
