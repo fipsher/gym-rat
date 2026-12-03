@@ -33,13 +33,15 @@ const letter = oneOf(...LETTERS)
 const workout = shape(Object.fromEntries(SLOTS.map(s => [s, orNull(exercise)])))
 const weekdays = list(v => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 6)
 
+const profile = shape({
+  sex: oneOf('f', 'm'), birthday: isDate, heightCm: num, weightKg: num, focus: list(oneOf(...FOCUSES)),
+  style: oneOf('stronger', 'shape'), experience: oneOf(0, 1, 2, 3), pain: list(oneOf(...PAINS)), known: record(exercise, num),
+})
+
 const dataShape = shape({
   version: oneOf(1),
   language: oneOf('en', 'uk'),
-  profile: orNull(shape({
-    sex: oneOf('f', 'm'), birthday: isDate, heightCm: num, weightKg: num, focus: list(oneOf(...FOCUSES)),
-    style: oneOf('stronger', 'shape'), experience: oneOf(0, 1, 2, 3), pain: list(oneOf(...PAINS)), known: record(exercise, num),
-  })),
+  profile: orNull(profile),
   plan: orNull(shape({ A: workout, B: workout, extrasSince: isDate })),
   targets: record(targetKey, shape({ value: num, good: num, hard: num, sessions: num, last: isDate })),
   swappedOut: list(exercise),
@@ -47,7 +49,7 @@ const dataShape = shape({
   days: record(isDate, list(oneOf(...ACTIVITIES))),
   sessions: list(shape({ date: isDate, letter, entries: list(shape({ id: exercise, sets: num, reps: num, value: num, feedback })) })),
   draft: orNull(shape({
-    letter, short: bool, workout,
+    letter, short: bool, profile, workout,
     items: record(oneOf(...SLOTS), shape({ done: bool, value: maybe(num), feedback, swap: maybe(exercise) })),
   })),
   measurements: list(shape({ date: isDate, weightKg: maybe(num), waist: maybe(num), hips: maybe(num), arm: maybe(num) })),

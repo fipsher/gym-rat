@@ -24,7 +24,7 @@ export const fullData: Data = {
   days: { '2026-12-04': ['gym', 'sport'], '2026-12-05': [] },
   sessions: [{ date: '2026-12-01', letter: 'A', entries: [{ id: 'bench-press', sets: 3, reps: 6, value: 40, feedback: 'good' }, { id: 'plank', sets: 2, reps: 0, value: 30 }] }],
   draft: {
-    letter: 'B', short: false,
+    letter: 'B', short: false, profile: strongClimber,
     workout: { legs: 'romanian-deadlift', push: 'seated-dumbbell-press', pull: 'lat-pulldown', focus1: null, focus2: null, core: 'pallof-press' },
     items: { legs: { done: true, value: 32.5, feedback: 'hard' }, core: { done: false, swap: 'dead-bug' } },
   },
