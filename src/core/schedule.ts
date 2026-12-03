@@ -1,0 +1,61 @@
+import { ACTIVITIES } from './data'
+import { addDays, weekday } from './dates'
+import type { Activity, Data, Letter, Tag, WeekDays } from './types'
+
+export function activitiesOn(d: Data, date: string): Activity[] {
+  if (d.days[date]) return d.days[date]
+  const week = d.weeks.filter(w => w.from <= date).sort((a, b) => (a.from < b.from ? 1 : -1))[0]
+  return week ? ACTIVITIES.filter(a => week.days[a].includes(weekday(date))) : []
+}
+
+const hasGym = (d: Data, date: string) => activitiesOn(d, date).includes('gym')
+export const doneOn = (d: Data, date: string) => d.sessions.some(s => s.date === date)
+
+export const nextLetter = (d: Data): Letter => (d.sessions.at(-1)?.letter === 'A' ? 'B' : 'A')
+
+/** The letter an upcoming gym day will get, if every gym day before it is done. */
+export function letterOn(d: Data, date: string, today: string): Letter | null {
+  const open = (x: string) => hasGym(d, x) && !(x === today && doneOn(d, x))
+  if (date < today || !open(date)) return null
+  let letter = nextLetter(d)
+  for (let x = today; x < date; x = addDays(x, 1)) if (open(x)) letter = letter === 'A' ? 'B' : 'A'
+  return letter
+}
+
+export function dayStatus(d: Data, date: string, today: string): 'done' | 'missed' | 'planned' | 'none' {
+  if (doneOn(d, date)) return 'done'
+  if (!hasGym(d, date)) return 'none'
+  return date < today ? 'missed' : 'planned'
+}
+
+export function toggleActivity(d: Data, date: string, a: Activity): Data {
+  const now = activitiesOn(d, date)
+  return { ...d, days: { ...d.days, [date]: now.includes(a) ? now.filter(x => x !== a) : [...now, a] } }
+}
+
+export const skipGym = (d: Data, date: string): Data => (hasGym(d, date) ? toggleActivity(d, date, 'gym') : d)
+
+export function moveGym(d: Data, from: string, to: string, today: string): { data: Data } | { error: 'past' | 'hasGym' } {
+  if (to < today) return { error: 'past' }
+  if (hasGym(d, to) || doneOn(d, to)) return { error: 'hasGym' }
+  return { data: toggleActivity(skipGym(d, from), to, 'gym') }
+}
+
+/** One-off changes from that date on are replaced; history and targets stay. */
+export const changeWeek = (d: Data, days: WeekDays, from: string): Data => ({
+  ...d,
+  weeks: [...d.weeks.filter(w => w.from < from), { from, days }],
+  days: Object.fromEntries(Object.entries(d.days).filter(([date]) => date < from)),
+})
+
+export const nextMonday = (today: string) => addDays(today, 7 - weekday(today))
+
+export function lighterTags(d: Data, date: string): Tag[] {
+  const tomorrow = activitiesOn(d, addDays(date, 1))
+  return [...(tomorrow.includes('climbing') ? ['pull', 'grip'] as const : []), ...(tomorrow.includes('dance') ? ['legs'] as const : [])]
+}
+
+export function weekHints({ gym, climbing }: WeekDays): ('consecutiveGym' | 'gymBeforeClimbing')[] {
+  const dayAfter = (days: number[]) => gym.some(g => days.includes((g + 1) % 7))
+  return [...(dayAfter(gym) ? ['consecutiveGym'] as const : []), ...(dayAfter(climbing) ? ['gymBeforeClimbing'] as const : [])]
+}
