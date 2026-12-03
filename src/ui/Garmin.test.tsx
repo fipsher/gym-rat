@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { GARMIN_KEY } from '../core/garmin'
 import { climberData, openApp, useCleanApp } from './testing'
@@ -78,4 +78,98 @@ test('renders in Ukrainian', async () => {
   await setup('uk')
   expect(screen.getByRole('button', { name: 'Підключити' })).toBeTruthy()
   expect(screen.getByLabelText('Ключ Garmin')).toBeTruthy()
+})
+
+// The fetched-months set lives for the whole page load, so the test that counts fetches uses a month no other test opens.
+const connected = (days: Record<string, object>, key = 'good', at = Date.now()) => localStorage.setItem(GARMIN_KEY, JSON.stringify({ key, days, fetched: at }))
+const DEC = { sleepMin: 432, hrv: 52, hrvLow: 46, hrvHigh: 60, battery: 72, restingHr: 54 }
+async function progress(data = climberData()) {
+  const { user } = openApp(data)
+  await user.click(screen.getByRole('button', { name: 'Progress' }))
+  return user
+}
+const chart = (name: string) => screen.getByRole('img', { name: `${name} in December 2026` })
+const lineD = (svg: Element) => svg.querySelector('path.line')!.getAttribute('d')!
+const clickAt = (svg: Element, x: number) => {
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 82, right: 300, bottom: 82, x: 0, y: 0, toJSON() {} })
+  fireEvent.click(svg, { clientX: x })
+}
+
+test('not connected: no month in Progress', async () => {
+  garmin()
+  await progress()
+  expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
+  expect(screen.queryByRole('img', { name: /Sleep in/ })).toBeNull()
+})
+
+test("the day panel shows today's four values, the average and the usual range", async () => {
+  garmin()
+  connected({ '2026-12-03': DEC })
+  await progress()
+  expect(screen.getByText('December 2026')).toBeTruthy()
+  for (const v of ['7.2 h', '52 ms', '72', '54 bpm']) expect(screen.getAllByText(v).length).toBeGreaterThan(0)
+  expect(screen.getByText('average 7.2 h')).toBeTruthy()
+  expect(screen.getByText('Shaded: your usual range')).toBeTruthy()
+  for (const n of ['Sleep', 'HRV', 'Body Battery, highest', 'Resting heart rate']) expect(chart(n)).toBeTruthy()
+})
+
+test('a day without HRV says so and breaks the line; click and arrows pick a day', async () => {
+  garmin()
+  connected({ '2026-12-01': { hrv: 50 }, '2026-12-02': { sleepMin: 420 }, '2026-12-03': DEC })
+  const user = await progress()
+  const hrv = chart('HRV')
+  expect(lineD(hrv).match(/M/g)).toHaveLength(2)
+  clickAt(hrv, 6 + 1.5 * (288 / 31)) // day 2
+  const panel = screen.getByRole('heading', { name: 'Wednesday 2 December' }).parentElement!
+  expect(within(panel).getByText('7 h')).toBeTruthy()
+  expect(within(panel).getAllByText('No data')).toHaveLength(3)
+  hrv.focus()
+  await user.keyboard('{ArrowRight}{ArrowRight}')
+  expect(screen.getByRole('heading', { name: 'Thursday 3 December' })).toBeTruthy() // stops at today
+  await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}')
+  expect(screen.getByRole('heading', { name: 'Tuesday 1 December' })).toBeTruthy() // stops at day 1
+  clickAt(chart('Sleep'), 299)
+  expect(screen.getByRole('heading', { name: 'Thursday 3 December' })).toBeTruthy()
+})
+
+test('workouts show their recording or Not recorded', async () => {
+  garmin()
+  connected({})
+  await progress(climberData({ sessions: [
+    { date: '2026-12-03', day: 'backArms', entries: [], garmin: { id: 1, minutes: 58, hr: 118, kcal: 320 } },
+    { date: '2026-12-03', day: 'chest', entries: [] },
+  ] }))
+  expect(screen.getByText('58 min, 118 bpm, 320 kcal')).toBeTruthy()
+  expect(screen.getByText('Not recorded')).toBeTruthy()
+  expect(screen.getByText('Gym: Back & arms')).toBeTruthy()
+})
+
+test('‹ fetches the previous month once, however often you come back', async () => {
+  const fetch = garmin()
+  connected({})
+  const user = await progress()
+  const nov = () => fetch.mock.calls.filter(([u]) => String(u).includes('/hrv-service/hrv/daily/2026-11-01/2026-11-30')).length
+  await user.click(screen.getByRole('button', { name: 'Previous month' }))
+  expect(await screen.findByText('November 2026')).toBeTruthy()
+  await waitFor(() => expect(nov()).toBe(1))
+  await user.click(screen.getByRole('button', { name: 'Next month' }))
+  await user.click(screen.getByRole('button', { name: 'Previous month' }))
+  expect(nov()).toBe(1)
+})
+
+test('a refused key shows the message above the numbers already stored', async () => {
+  garmin()
+  connected({ '2026-12-03': DEC }, 'bad', 0) // long ago: the app refreshes on opening, and Garmin refuses
+  await progress()
+  expect((await screen.findByRole('alert')).textContent).toMatch(/no longer accepts this key/)
+  expect(screen.getByText('average 7.2 h')).toBeTruthy()
+})
+
+test('the month renders in Ukrainian', async () => {
+  garmin()
+  connected({ '2026-12-03': DEC })
+  const { user } = openApp(climberData({ language: 'uk' }))
+  await user.click(screen.getByRole('button', { name: 'Прогрес' }))
+  expect(screen.getByRole('img', { name: 'Сон: грудень 2026 р.' })).toBeTruthy()
+  expect(screen.getAllByText('7,2 год').length).toBeGreaterThan(0)
 })

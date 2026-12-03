@@ -173,6 +173,10 @@ export const en = {
     confirmDisconnect: 'Disconnect Garmin? The numbers from Garmin are removed from this phone. Your workouts stay.',
     keyRefused: 'Garmin no longer accepts this key. Create a new one in Garmin Connect and paste it here.',
     unreachable: 'Could not reach Garmin. The numbers shown may be out of date.',
+    sleep: 'Sleep', hrvCard: 'HRV', battery: 'Body Battery, highest', resting: 'Resting heart rate',
+    average: (n: string) => `average ${n}`, usual: 'Shaded: your usual range', noData: 'No data', notRecorded: 'Not recorded',
+    chart: (name: string, month: string) => `${name} in ${month}`,
+    unit: { h: 'h', ms: 'ms', bpm: 'bpm', min: 'min', kcal: 'kcal' },
   },
 
   food: {
