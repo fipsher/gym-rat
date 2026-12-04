@@ -29,6 +29,20 @@ test('each rep count is its own line, newest first', () => {
   expect(s[2].points).toEqual([{ date: '2026-11-20', value: 40 }, { date: '2026-11-27', value: 42.5 }])
 })
 
+const grown = [6, 7, 8].map((r, i) => session(`2026-12-0${i + 1}`, { ...bench(r, 40 + i), low: 6 }))
+
+test('entries 6, 7, 8 reps with low 6 make one line', () => {
+  const s = seriesFor(climberData({ sessions: grown }))
+  expect(s.map(x => [x.id, x.reps, x.points.length, x.last])).toEqual([['bench-press', 6, 3, { sets: 3, reps: 8 }]])
+})
+
+test('the card shows the latest sets and reps', async () => {
+  await progress(climberData({ sessions: grown }))
+  expect(screen.getByText('3 × 8 reps')).toBeTruthy()
+  expect(screen.getByText('40 kg → 42 kg')).toBeTruthy()
+  expect(screen.getByText('Bench press, 6 reps')).toBeTruthy()
+})
+
 test('shows first and latest value, the six-week count, and what help means', async () => {
   await progress()
   expect(screen.getByText('40 kg → 42.5 kg')).toBeTruthy()

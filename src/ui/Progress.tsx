@@ -26,7 +26,7 @@ export function Progress() {
   </main>
 }
 
-function Line({ series: { id, reps, unit, points } }: { series: Series }) {
+function Line({ series: { id, reps, unit, points, last: done } }: { series: Series }) {
   const { t, ex, num, plural } = useT()
   const name = reps ? t.progress.withReps(ex(id).name, `${num(reps)} ${plural('reps', reps)}`) : ex(id).name
   const show = (v: number) => `${num(v)} ${unit === 'kg' ? t.kg : unit === 'reps' ? t.repsShort : t.secondsShort}`
@@ -38,6 +38,7 @@ function Line({ series: { id, reps, unit, points } }: { series: Series }) {
   return <div className="box">
     <h2>{name}</h2>
     <p>{points.length > 1 ? t.progress.fromTo(show(first.value), show(last.value)) : show(last.value)}</p>
+    {unit === 'kg' && <p className="muted">{num(done.sets)} × {num(done.reps)} {plural('reps', done.reps)}</p>}
     {isHelp(byId[id]) && <p className="muted">{t.progress.help}</p>}
     <svg className="chart" viewBox="0 0 300 52" role="img" aria-label={t.progress.chart(name, show(first.value), show(last.value))}>
       {at.length > 1 && <polyline points={at.map(p => p.join()).join(' ')} />}
