@@ -193,7 +193,7 @@ export function GarminMonth() {
         }}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = addDays(monday, i)
-          return <button type="button" key={d} aria-pressed={d === sel} disabled={d > now} aria-label={`${format(d, 'day')}${gym.has(d) ? `, ${g.gymDay}` : ''}`} onClick={() => { if (!swiped.current) select(d); swiped.current = false }}>
+          return <button type="button" key={d} className={d === now ? 'gm-now' : undefined} aria-pressed={d === sel} disabled={d > now} aria-label={`${format(d, 'day')}${gym.has(d) ? `, ${g.gymDay}` : ''}`} onClick={() => { if (!swiped.current) select(d); swiped.current = false }}>
             <span>{weekdays[i]}</span><b>{+d.slice(8)}</b>{gym.has(d) && <i className="gm-dot" aria-hidden="true" />}
           </button>
         })}
