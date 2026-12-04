@@ -74,7 +74,7 @@ export interface Draft {
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
-export interface Notice { kind: 'easier' | 'offerHarder'; from: string; to: string }
+export interface Notice { kind: 'easier' | 'offerHarder' | 'rotated'; from: string; to: string }
 
 export interface Data {
   version: 2

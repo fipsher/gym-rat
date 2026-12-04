@@ -6,7 +6,7 @@ import { shapeGlutes, strongClimber } from './fixtures'
 import { nextDay, toggleActivity } from './schedule'
 import type { Data, DraftItem, Profile, Target, WeekDays } from './types'
 import * as w from './workout'
-import { acceptExtras, acceptHarder, attachRecording, dayMuscles, declineExtras, finish, optionsFor, previewWorkout, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
+import { acceptHarder, attachRecording, dayMuscles, finish, optionsFor, previewWorkout, rotateIfDue, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
 
 const D = '2026-12-03'
 const fresh = (p: Profile = strongClimber, n = 2): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, n, [], D) })
@@ -213,9 +213,23 @@ test('preview ignores the workout in progress', () => {
   expect(previewWorkout(d, 1, D, D).day).toBe('backLegs')
 })
 
-test('extras: accept changes the plan, decline only waits', () => {
-  expect(planned(acceptExtras(fresh(), '2027-01-20'), 0)[3]).toBe('rear-delt-fly')
-  expect(declineExtras(fresh(), '2027-01-20').plan).toEqual({ ...fresh().plan, extrasSince: '2027-01-20' })
+test('extras rotate after 28 days, main lifts stay', () => {
+  const d = { ...fresh(), undo: fresh() as never, notices: [{ kind: 'rotated', from: 'a', to: 'b' }, { kind: 'easier', from: 'x', to: 'y' }] as Data['notices'] }
+  const next = rotateIfDue(d, addDays(D, 28))
+  const ids = (x: Data) => x.plan!.days.map(day => day.items.map(i => i.id))
+  expect(next.plan!.extrasSince).toBe(addDays(D, 28))
+  expect(next.plan!.days.map(day => day.items.filter(i => i.main).map(i => i.id))).toEqual(d.plan!.days.map(day => day.items.filter(i => i.main).map(i => i.id)))
+  expect(planned(next, 0)[3]).toBe('rear-delt-fly')
+  expect(next.notices).toContainEqual({ kind: 'rotated', from: 'lateral-raise', to: 'rear-delt-fly' })
+  expect(next.notices.filter(n => n.kind === 'rotated').length).toBe(ids(next).flat().filter((id, i) => id !== ids(d).flat()[i]).length)
+  expect([next.undo, next.notices.some(n => n.from === 'a'), next.notices.some(n => n.kind === 'easier')]).toEqual([null, false, true])
+})
+
+test('extras do not rotate before 28 days or while something is ticked', () => {
+  const d = fresh()
+  expect(rotateIfDue(d, addDays(D, 27))).toBe(d)
+  const ticked = tick(d, 'bench-press')
+  expect(rotateIfDue(ticked, addDays(D, 28))).toBe(ticked)
 })
 
 test('missing lists places with no exercise', () => {
@@ -276,8 +290,8 @@ test('a preview of a later day assumes training goes on', () => {
   expect([push(addDays(D, 15)), push(addDays(D, 60))]).toEqual([50, 50])
 })
 
-test('keeping the extras does not take Undo away, and Undo does not ask again', () => {
-  const end = declineExtras(done(tick(fresh(), 'bench-press')), '2027-01-20')
+test('Undo does not bring old extras back', () => {
+  const end = { ...done(tick(fresh(), 'bench-press')), plan: { ...fresh().plan!, extrasSince: '2027-01-20' } }
   expect(undoFinish(end)).toMatchObject({ sessions: [], plan: { extrasSince: '2027-01-20' } })
 })
 
