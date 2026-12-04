@@ -6,7 +6,7 @@ import { shapeGlutes, strongClimber } from './fixtures'
 import { nextDay, toggleActivity } from './schedule'
 import type { Data, DraftItem, Profile, Target, WeekDays } from './types'
 import * as w from './workout'
-import { acceptHarder, attachRecording, dayMuscles, finish, optionsFor, previewWorkout, rotateIfDue, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
+import { acceptHarder, acceptVariant, attachRecording, dayMuscles, finish, optionsFor, offerVariants, previewWorkout, rotateIfDue, saveWeek, todaysWorkout, undoFinish, updateProfile } from './workout'
 
 const D = '2026-12-03'
 const fresh = (p: Profile = strongClimber, n = 2): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, n, [], D) })
@@ -381,4 +381,65 @@ test('Undo removes only the newest workout and keeps recordings on older ones', 
 test('Undo without Garmin gives the same result as before', () => {
   const end = done(tick(tick(second(), 'squat'), 'seated-row'))
   expect(undoFinish(end)).toEqual({ ...end, ...end.undo, plan: { ...end.undo!.plan!, extrasSince: end.plan!.extrasSince }, undo: null })
+})
+
+const LATER = addDays(D, 56)
+const offered = (d: Data) => d.notices.filter(n => n.kind === 'variant').map(n => `${n.from}>${n.to}`)
+
+test('offers a variant after 56 days', () => {
+  const d = { ...fresh(), undo: fresh() as never }
+  const next = offerVariants(d, LATER)
+  expect(offered(next)).toEqual(['bench-press>dumbbell-bench-press', 'squat>leg-press'])
+  expect([next.plan!.mainSince, next.undo, next.plan!.days]).toEqual([LATER, null, d.plan!.days])
+  expect(offerVariants(d, addDays(D, 55))).toBe(d)
+  expect(offerVariants(next, LATER)).toBe(next)
+})
+
+test('mainSince missing uses extrasSince; rotation keeps the old mainSince clock', () => {
+  const d = fresh()
+  const rotated = rotateIfDue(d, addDays(D, 28))
+  expect(rotated.plan!.mainSince).toBe(D)
+  expect(offered(offerVariants(rotated, LATER))).toHaveLength(2)
+  expect(offerVariants({ ...d, plan: { ...d.plan!, mainSince: addDays(D, 40) } }, LATER)).toMatchObject({ plan: { mainSince: addDays(D, 40) } })
+})
+
+test('no offer for a painful or swapped-out variant', () => {
+  const seated = (d: Data) => offered(offerVariants(d, LATER))
+  const base = { ...fresh(), swappedOut: ['leg-press', 'dumbbell-bench-press'] }
+  expect(seated(base)).toContain('seated-row>one-arm-dumbbell-row')
+  expect(seated({ ...base, profile: { ...strongClimber, pain: ['lowerBack'] } })).not.toContain('seated-row>one-arm-dumbbell-row')
+  expect(offered(offerVariants(fresh(), LATER)).some(n => n.startsWith('squat'))).toBe(true)
+  expect(offered(offerVariants({ ...fresh(), swappedOut: ['leg-press'] }, LATER)).some(n => n.startsWith('squat'))).toBe(false)
+})
+
+test('nothing changes while something is ticked, even from another day', () => {
+  const ticked = tick(fresh(), 'bench-press')
+  expect(offerVariants(ticked, LATER)).toBe(ticked)
+  expect(rotateIfDue(ticked, addDays(D, 28))).toBe(ticked)
+  const old = { ...ticked, draft: { ...ticked.draft!, date: addDays(D, -3) } }
+  expect(offerVariants(old, LATER)).toBe(old)
+  expect(rotateIfDue(old, LATER)).toBe(old)
+})
+
+test('an untouched draft is dropped when rotation or an offer changes the plan', () => {
+  const untouched = { ...fresh(), draft: { ...tick(fresh(), 'bench-press').draft!, items: {} } }
+  expect(untouched.draft).not.toBeNull()
+  expect(rotateIfDue(untouched, addDays(D, 28)).draft).toBeNull()
+  expect(offerVariants(untouched, LATER).draft).toBeNull()
+})
+
+test('accept swaps the lift where free; keep leaves the plan', () => {
+  const d = offerVariants(fresh(), LATER)
+  const n = d.notices.find(x => x.from === 'squat')!
+  const next = acceptVariant({ ...d, undo: fresh() as never }, n)
+  expect([next.plan!.days[1].items.some(i => i.id === 'leg-press'), next.plan!.days[1].items.some(i => i.id === 'squat'), next.undo]).toEqual([true, false, null])
+  expect(next.notices.some(x => x.from === 'squat')).toBe(false)
+  expect(next.notices).toHaveLength(d.notices.length - 1)
+  const kept = w.dismissNotice(d, n)
+  expect([kept.plan, kept.notices.some(x => x.from === 'squat')]).toEqual([d.plan, false])
+})
+
+test('Undo never brings a variant offer back', () => {
+  const end = { ...done(tick(fresh(), 'bench-press')), plan: { ...fresh().plan!, mainSince: LATER } }
+  expect(undoFinish(end).plan!.mainSince).toBe(LATER)
 })

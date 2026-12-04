@@ -3,7 +3,7 @@ import { daysBetween } from '../core/dates'
 import { doneOn, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
-  acceptHarder, dayMuscles, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, rotateIfDue, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, optionsFor, previewWorkout, rotateIfDue, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -23,7 +23,8 @@ export function Today() {
   const [message, setMessage] = useState('')
 
   // One place for what changes by itself between workouts; the reference check avoids a save loop.
-  useEffect(() => { if (rotateIfDue(data, date) !== data) update(d => rotateIfDue(d, date)) })
+  const settle = (d: Data) => offerVariants(rotateIfDue(d, date), date)
+  useEffect(() => { if (settle(data) !== data) update(settle) })
 
   const draft = draftOn(data, date)
   const { day, items, missing, lighter, adjusted, grip } = todaysWorkout(data, date)
@@ -142,13 +143,14 @@ function Notices() {
   </div>
   return <>
     {rotated.length > 0 && <div className="tip" key="rotated">
-      {rotated.map(n => <p key={n.from}>{t.today.rotated(ex(n.from).name, ex(n.to).name)}</p>)}
+      {rotated.map(n => <p key={`${n.from}-${n.to}`}>{t.today.rotated(ex(n.from).name, ex(n.to).name)}</p>)}
       <div className="two"><button type="button" className="choice" onClick={() => update(d => ({ ...d, notices: d.notices.filter(n => n.kind !== 'rotated') }))}>{t.today.ok}</button></div>
     </div>}
     {data.notices.filter(n => n.kind !== 'rotated').map(n => {
       const [from, to] = [ex(n.from).name, ex(n.to).name]
       const dismiss = () => update(d => dismissNotice(d, n))
       return n.kind === 'easier' ? ask(n.from, t.today.easier(from, to), [t.today.ok, dismiss])
+        : n.kind === 'variant' ? ask(`variant-${n.from}`, t.today.variant(from, to), [t.today.switchTo, () => update(d => acceptVariant(d, n))], [t.today.keep, dismiss])
         : ask(n.from, t.today.offerHarder(from, to), [t.today.tryIt, () => update(d => acceptHarder(d, n))], [t.today.notNow, dismiss])
     })}
     {backupDue(data, date) && ask('backup', t.today.backup,

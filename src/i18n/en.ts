@@ -97,6 +97,8 @@ export const en = {
     offerHarder: (from: string, to: string) => `You are ready for more than ${from}. Try ${to} next time?`,
     tryIt: 'Yes, switch', notNow: 'Not now',
     rotated: (from: string, to: string) => `New this month: ${to} instead of ${from}.`,
+    variant: (from: string, to: string) => `8 weeks of ${from}. Switch to ${to} for the next 8 weeks?`,
+    switchTo: 'Switch', keep: 'Keep',
     backup: 'It has been a while since your last backup. Your data is only on this phone.', backupNow: 'Save backup', later: 'Later',
     helpShort: (kg: string) => `${kg} kg of help`,
   },
