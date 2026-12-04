@@ -176,6 +176,7 @@ export const uk: Strings = {
     unreachable: 'Не вдалося зв’язатися з Garmin. Показані дані можуть бути застарілими.',
     sleep: 'Сон', hrvCard: 'HRV', battery: 'Body Battery, максимум', resting: 'Пульс спокою',
     average: (n: string) => `середнє ${n}`, usual: 'Затінено: ваша звичайна норма', noData: 'Немає даних', notRecorded: 'Не записано',
+    week: 'Тиждень', prevDay: 'Попередній день', nextDay: 'Наступний день', today: 'Сьогодні', gymDay: 'день тренування',
     chart: (name: string, month: string) => `${name}: ${month}`,
     get: 'Взяти тренування з Garmin', added: (summary: string) => `Тренування з Garmin додано: ${summary}`, which: 'Яке з цих було вашим тренуванням?', noneOfThese: 'Жодне з них', nothing: 'Того дня тренувань у Garmin немає. Якщо годинник ще не синхронізувався, спробуйте пізніше.', remove: 'Прибрати',
     poor: { sleep: 'короткий сон', hrv: 'низький HRV', battery: 'низький заряд Body Battery' },

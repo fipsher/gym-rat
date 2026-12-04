@@ -1,5 +1,5 @@
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { addDays, today } from '../core/dates'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { addDays, today, weekday } from '../core/dates'
 import { pickRecording, poorRecovery, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
 import { doneOn } from '../core/schedule'
 import { attachRecording, draftOn, setEasier } from '../core/workout'
@@ -77,13 +77,14 @@ export function GetTraining({ index, summaryLine }: { index: number; summaryLine
 }
 
 export function GarminMonth() {
-  const { t, num, date: format } = useT()
+  const { t, num, date: format, weekdays } = useT()
   const { store, error, fetchRange } = useGarmin()
   const { data } = useData()
   const now = useToday()
   const g = t.garmin
   const [month, setMonth] = useState(firstOf(now))
   const [sel, setSel] = useState(now)
+  const swipeFrom = useRef(0)
   const n = daysIn(month)
   const last = addDays(month, n - 1)
   const shown = last < now ? last : now // no marks after today
@@ -101,6 +102,11 @@ export function GarminMonth() {
   const summary = useSummary()
   if (!store) return null
   const go = (first: string) => { setMonth(first); setSel(addDays(first, daysIn(first) - 1) < now ? addDays(first, daysIn(first) - 1) : now) }
+  const select = (date: string) => {
+    const d = date > now ? now : date
+    setSel(d)
+    if (firstOf(d) !== month) setMonth(firstOf(d))
+  }
   const choose = (d: number) => setSel(dateOf(Math.max(1, Math.min(lastDay, d))))
   const pick = (e: MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -114,6 +120,7 @@ export function GarminMonth() {
   }
   const gym = new Set(data.sessions.map(s => s.date))
   const band = Array.from({ length: n }, (_, i) => store.days[dateOf(i + 1)]).findLast(d => d?.hrvLow !== undefined && d.hrvHigh !== undefined)
+  const monday = addDays(sel, -weekday(sel))
   const selDay = +sel.slice(8)
   const workouts = data.sessions.map((s, i) => ({ s, i })).filter(({ s }) => s.date === sel)
   const show = (v: number | undefined, unit?: 'h' | 'ms' | 'bpm') =>
@@ -167,7 +174,22 @@ export function GarminMonth() {
       <button type="button" aria-label={t.calendar.next} disabled={last >= now} onClick={() => go(firstOf(addDays(month, n)))}>›</button>
     </div>
     <div className="box">
-      <h2>{format(sel, 'day')}</h2>
+      <div className="gm-title">
+        <button type="button" aria-label={g.prevDay} onClick={() => select(addDays(sel, -1))}>‹</button>
+        <h2>{format(sel, 'day')}</h2>
+        <button type="button" aria-label={g.nextDay} disabled={sel >= now} onClick={() => select(addDays(sel, 1))}>›</button>
+      </div>
+      {sel !== now && <button type="button" className="choice gm-today" onClick={() => select(now)}>{g.today}</button>}
+      <div className="gm-week" role="group" aria-label={g.week}
+        onPointerDown={e => { swipeFrom.current = e.clientX }}
+        onPointerUp={e => { const dx = e.clientX - swipeFrom.current; if (Math.abs(dx) > 40) select(addDays(sel, dx < 0 ? 7 : -7)) }}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const d = addDays(monday, i)
+          return <button type="button" key={d} aria-pressed={d === sel} disabled={d > now} aria-label={`${format(d, 'day')}${gym.has(d) ? `, ${g.gymDay}` : ''}`} onClick={() => select(d)}>
+            <span>{weekdays[i]}</span><b>{+d.slice(8)}</b>{gym.has(d) && <i className="gm-dot" aria-hidden="true" />}
+          </button>
+        })}
+      </div>
       {CARDS.map(c => <p className="gm-row" key={c.key}><span>{g[c.title]}</span><b>{show(value(store.days[sel], c.key), c.unit)}</b></p>)}
       {workouts.map(({ s, i }) => <div key={i}>
         <p className="gm-row">

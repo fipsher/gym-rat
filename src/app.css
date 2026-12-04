@@ -165,4 +165,16 @@ a.quiet { text-decoration: none; }
 .gm-chart .gm-gym { fill: var(--ink); }
 .gm-chart text { fill: var(--muted); font-size: 10px; }
 .month-bar button:disabled { opacity: .3; }
+.gm-title { display: flex; align-items: center; justify-content: space-between; }
+.gm-title h2 { text-align: center; }
+.gm-title button { width: 44px; height: 44px; font-size: 26px; color: var(--green); }
+.gm-title button:disabled { opacity: .3; }
+.gm-today { width: 100%; margin: 4px 0; }
+.gm-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 4px 0 8px; touch-action: pan-y; }
+.gm-week button { min-height: 44px; display: grid; place-items: center; gap: 0; padding: 2px 0; border-radius: 10px; color: var(--muted); position: relative; }
+.gm-week button span { font-size: 12px; }
+.gm-week button b { color: var(--ink); }
+.gm-week button[aria-pressed='true'] { background: var(--soft); box-shadow: inset 0 0 0 2px var(--green); }
+.gm-week button:disabled { opacity: .35; }
+.gm-dot { position: absolute; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
 .gm-get { display: grid; gap: 8px; margin: 4px 0 8px; }
