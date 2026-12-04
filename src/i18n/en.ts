@@ -176,6 +176,7 @@ export const en = {
     unreachable: 'Could not reach Garmin. The numbers shown may be out of date.',
     sleep: 'Sleep', hrvCard: 'HRV', battery: 'Body Battery, highest', resting: 'Resting heart rate',
     average: (n: string) => `average ${n}`, usual: 'Shaded: your usual range', noData: 'No data', notRecorded: 'Not recorded',
+    week: 'Week', prevDay: 'Previous day', nextDay: 'Next day', today: 'Today', gymDay: 'gym day',
     chart: (name: string, month: string) => `${name} in ${month}`,
     get: 'Get Garmin training', added: (summary: string) => `Garmin training added: ${summary}`, which: 'Which of these was your workout?', noneOfThese: 'None of these', nothing: "No Garmin training that day. If the watch hasn't synced yet, try again later.", remove: 'Remove',
     poor: { sleep: 'short sleep', hrv: 'low HRV', battery: 'low Body Battery' },

@@ -120,7 +120,7 @@ test('a day without HRV says so and breaks the line; click and arrows pick a day
   expect(hrv.querySelector('path.line')).toBeNull() // days 1 and 3 are alone: no line, a dot each
   expect(hrv.querySelectorAll('circle[r="3"]')).toHaveLength(2)
   clickAt(hrv, 6 + 1.5 * (288 / 31)) // day 2
-  const panel = screen.getByRole('heading', { name: 'Wednesday 2 December' }).parentElement!
+  const panel = screen.getByRole('heading', { name: 'Wednesday 2 December' }).closest('.box') as HTMLElement
   expect(within(panel).getByText('7 h')).toBeTruthy()
   expect(within(panel).getAllByText('No data')).toHaveLength(3)
   hrv.focus()
@@ -330,4 +330,73 @@ test('the offer renders in Ukrainian', async () => {
   garmin(); connected({ '2026-12-03': POOR_DAY })
   await today(climberData({ language: 'uk' }))
   expect(screen.getByText(/^Короткий сон, низький HRV і низький заряд Body Battery\. /)).toBeTruthy()
+})
+
+// Task 5: day navigation
+const week = () => within(screen.getByRole('group', { name: 'Week' }))
+const title = (name: string | RegExp) => screen.getByRole('heading', { name })
+
+test('week strip shows Monday to Sunday of the selected day', async () => {
+  garmin(); connected({})
+  await progress(climberData({ sessions: [{ date: '2026-12-01', day: 'chest', entries: [] }] }))
+  const chips = week().getAllByRole('button')
+  expect(chips).toHaveLength(7)
+  expect(chips.map(c => c.textContent)).toEqual(['Mon30', 'Tue1', 'Wed2', 'Thu3', 'Fri4', 'Sat5', 'Sun6'])
+  expect(week().getByRole('button', { name: /Thursday 3 December/ }).getAttribute('aria-pressed')).toBe('true')
+  expect(week().getByRole('button', { name: /Monday 30 November/ }).getAttribute('aria-pressed')).toBe('false')
+  expect(chips.map(c => (c as HTMLButtonElement).disabled)).toEqual([false, false, false, false, true, true, true])
+  expect(week().getByRole('button', { name: 'Tuesday 1 December, gym day' }).querySelector('.gm-dot')).toBeTruthy()
+  expect(week().getByRole('button', { name: 'Wednesday 2 December' })).toBeTruthy()
+})
+
+test('tapping a chip selects that day', async () => {
+  garmin(); connected({})
+  const user = await progress()
+  await user.click(week().getByRole('button', { name: /Tuesday 1 December/ }))
+  expect(title('Tuesday 1 December')).toBeTruthy()
+  expect(week().getByRole('button', { name: /Tuesday 1 December/ }).getAttribute('aria-pressed')).toBe('true')
+})
+
+test('previous and next day buttons move one day and stop at today', async () => {
+  garmin(); connected({})
+  const user = await progress()
+  const next = screen.getByRole('button', { name: 'Next day' }) as HTMLButtonElement
+  expect(next.disabled).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Previous day' }))
+  expect(title('Wednesday 2 December')).toBeTruthy()
+  await user.click(next)
+  expect(title('Thursday 3 December')).toBeTruthy()
+  expect(next.disabled).toBe(true)
+})
+
+test('previous day from the 1st opens the previous month', async () => {
+  const fetch = garmin(); connected({})
+  const user = await progress()
+  await user.click(week().getByRole('button', { name: /Tuesday 1 December/ }))
+  await user.click(screen.getByRole('button', { name: 'Previous day' }))
+  expect(title('Monday 30 November')).toBeTruthy()
+  expect(screen.getByText('November 2026')).toBeTruthy()
+  expect(week().getByRole('button', { name: /Monday 30 November/ }).getAttribute('aria-pressed')).toBe('true')
+  await waitFor(() => expect(fetch.mock.calls.filter(([u]) => String(u).includes('/hrv-service/hrv/daily/2026-11-01/2026-11-30')).length).toBe(1))
+})
+
+test('Today button shows only away from today and returns to today', async () => {
+  garmin(); connected({})
+  const user = await progress()
+  const panel = () => within(title(/ \d+ December/).closest('.box') as HTMLElement) // the tab bar has its own Today
+  expect(panel().queryByRole('button', { name: 'Today' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Previous day' }))
+  await user.click(panel().getByRole('button', { name: 'Today' }))
+  expect(title('Thursday 3 December')).toBeTruthy()
+  expect(panel().queryByRole('button', { name: 'Today' })).toBeNull()
+})
+
+test('day navigation renders in Ukrainian', async () => {
+  garmin(); connected({})
+  const { user } = openApp(climberData({ language: 'uk' }))
+  await user.click(screen.getByRole('button', { name: 'Прогрес' }))
+  expect(screen.getByRole('group', { name: 'Тиждень' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Наступний день' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Попередній день' }))
+  expect(screen.getAllByRole('button', { name: 'Сьогодні' })).toHaveLength(2) // tab bar and panel
 })
