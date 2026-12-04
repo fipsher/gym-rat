@@ -26,6 +26,9 @@ p { margin: 4px 0; }
 .box { background: #fff; border-radius: 16px; padding: 12px 14px; margin: 8px 0 0; }
 .tip, .ok, .error, .save-error { border-radius: 12px; padding: 10px 12px; margin: 8px 0 0; font-size: 14px; }
 .tip { background: #fff4e0; }
+.tip.dance { background: var(--dance); color: #fff; font-size: 22px; font-weight: 700; text-align: center; padding: 28px 12px; }
+.warm-list { margin: 8px 0 0; padding-left: 22px; }
+.warm-list li { padding: 4px 0; }
 .tip .two { margin-top: 8px; }
 .ok { background: var(--ink); color: #fff; }
 .error, .save-error { background: #fdeaea; color: #8c1d1d; }

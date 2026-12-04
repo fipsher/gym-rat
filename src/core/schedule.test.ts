@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { emptyData } from './data'
 import { buildPlan } from './days'
 import { shapeGlutes, strongClimber } from './fixtures'
-import { activitiesOn, changeWeek, dayOn, dayStatus, lighterTags, moveGym, nextDay, nextMonday, skipGym, toggleActivity, weekHints } from './schedule'
+import { activitiesOn, changeWeek, dayOn, dayStatus, gymToday,lighterTags, moveGym, nextDay, nextMonday, skipGym, toggleActivity, weekHints } from './schedule'
 import type { Data, DayName, Session, WeekDays } from './types'
 
 const T = '2026-12-03' // Thursday
@@ -12,6 +12,14 @@ const FIRST = 'chestShouldersArms'
 const session = (date: string, day: DayName, ...ids: string[]): Session => ({ date, day, entries: ids.map(id => ({ id, sets: 3, reps: 6, value: 40 })) })
 const order = (data: Data, dates: string[], today = T) => dates.map(x => dayOn(data, x, today))
 const moved = (r: ReturnType<typeof moveGym>) => { if ('error' in r) throw new Error(r.error); return r.data }
+
+test('gym today: planned days only; with no fixed gym days any day, unless changed by hand', () => {
+  expect([gymToday(d, '2026-12-01'), gymToday(d, T), gymToday(d, '2026-12-05')]).toEqual([true, false, false])
+  const free = { ...d, weeks: [{ from: '2026-11-02', days: week({ climbing: [5] }) }] }
+  expect(gymToday(free, T)).toBe(true)
+  expect(gymToday({ ...free, days: { [T]: [] } }, T)).toBe(false)
+  expect(gymToday({ ...d, days: { [T]: ['gym'] } }, T)).toBe(true)
+})
 
 test('days alternate from the first, or from the last completed workout', () => {
   expect(order(d, ['2026-12-04', '2026-12-08', '2026-12-11'])).toEqual([0, 1, 0])

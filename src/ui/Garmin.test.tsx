@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { GARMIN_KEY } from '../core/garmin'
-import { climberData, openApp, useCleanApp } from './testing'
+import { gymDayData as climberData, openApp, useCleanApp } from './testing'
 
 useCleanApp()
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })

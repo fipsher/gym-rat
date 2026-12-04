@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { climberData, openApp, stored, useCleanApp } from './testing'
+import { gymDayData as climberData, openApp, stored, useCleanApp } from './testing'
 
 useCleanApp()
 afterEach(() => { vi.unstubAllGlobals(); delete (navigator as unknown as Record<string, unknown>).serviceWorker })

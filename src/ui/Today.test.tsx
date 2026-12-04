@@ -4,11 +4,38 @@ import { expect, test, vi } from 'vitest'
 import { addDays } from '../core/dates'
 import { buildPlan } from '../core/days'
 import { fullDataV1, strongClimber } from '../core/fixtures'
-import { climberData, D, openApp, stored, useCleanApp } from './testing'
+import { gymDayData as climberData, D, openApp, stored, useCleanApp } from './testing'
 
 useCleanApp()
 
 const press = (user: UserEvent, name: string | RegExp) => user.click(screen.getByRole('button', { name }))
+const thursday = (days: Partial<Record<'gym' | 'climbing' | 'dance' | 'sport', number[]>>) =>
+  climberData({ weeks: [{ from: '2026-11-02', days: { gym: [1, 4], climbing: [], dance: [], sport: [], ...days } }] })
+
+test('a day without gym says so, shows the next workout, and it can still be done', async () => {
+  const { user } = openApp(thursday({}))
+  expect(screen.getByRole('heading', { name: 'No gym today' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: /^Next workout: Chest, shoulders & arms/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Finish workout' })).toBeNull()
+  await press(user, 'Do it today anyway')
+  expect(screen.getByRole('button', { name: 'Finish workout' })).toBeTruthy()
+})
+
+test('a climbing day shows the climbing warm-up, a dance day the banner', () => {
+  openApp(thursday({ climbing: [3] }))
+  expect(screen.getByRole('heading', { name: 'Climbing day' })).toBeTruthy()
+  expect(screen.getAllByRole('listitem')).toHaveLength(6)
+  expect(screen.queryByRole('button', { name: 'Finish workout' })).toBeNull()
+  cleanup()
+  openApp(thursday({ dance: [3] }))
+  expect(screen.getByText('Go dance, baby! 💃')).toBeTruthy()
+  expect(screen.queryByText(/^Next workout/)).toBeNull()
+})
+
+test('with no fixed gym days the workout shows every day', () => {
+  openApp(thursday({ gym: [] }))
+  expect(screen.getByRole('button', { name: 'Finish workout' })).toBeTruthy()
+})
 const weight = () => (screen.getByLabelText('Weight in kg') as HTMLInputElement).value
 
 test('a row shows the numbers and opens the page; the round button only ticks', async () => {
