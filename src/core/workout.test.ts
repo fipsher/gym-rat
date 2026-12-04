@@ -443,3 +443,15 @@ test('Undo never brings a variant offer back', () => {
   const end = { ...done(tick(fresh(), 'bench-press')), plan: { ...fresh().plan!, mainSince: LATER } }
   expect(undoFinish(end).plan!.mainSince).toBe(LATER)
 })
+
+test('no variant offer when the variant sits on another day', () => {
+  const d = fresh({ ...shapeGlutes, focus: ['glutes'] }, 3)
+  const o = offerVariants(d, LATER).notices.filter(n => n.kind === 'variant')
+  expect(o.filter(a => o.some(b => b.from === a.to))).toEqual([])
+  expect(o.every(a => !d.plan!.days.some(x => x.items.some(i => i.id === a.to)))).toBe(true)
+})
+
+test('accepting a variant removes it from swappedOut', () => {
+  const d = { ...fresh(), swappedOut: ['leg-press'] }
+  expect(acceptVariant(d, { kind: 'variant', from: 'squat', to: 'leg-press' } as never).swappedOut).toEqual([])
+})
