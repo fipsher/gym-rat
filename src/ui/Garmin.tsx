@@ -84,7 +84,8 @@ export function GarminMonth() {
   const g = t.garmin
   const [month, setMonth] = useState(firstOf(now))
   const [sel, setSel] = useState(now)
-  const swipeFrom = useRef(0)
+  const swipeFrom = useRef<number | null>(null)
+  const swiped = useRef(false) // the click that ends a swipe must not also pick a chip
   const n = daysIn(month)
   const last = addDays(month, n - 1)
   const shown = last < now ? last : now // no marks after today
@@ -181,11 +182,18 @@ export function GarminMonth() {
       </div>
       {sel !== now && <button type="button" className="choice gm-today" onClick={() => select(now)}>{g.today}</button>}
       <div className="gm-week" role="group" aria-label={g.week}
-        onPointerDown={e => { swipeFrom.current = e.clientX }}
-        onPointerUp={e => { const dx = e.clientX - swipeFrom.current; if (Math.abs(dx) > 40) select(addDays(sel, dx < 0 ? 7 : -7)) }}>
+        onPointerDown={e => { swipeFrom.current = e.clientX; swiped.current = false }}
+        onPointerCancel={() => { swipeFrom.current = null }}
+        onPointerUp={e => {
+          const from = swipeFrom.current
+          swipeFrom.current = null
+          if (from === null || Math.abs(e.clientX - from) <= 40) return
+          swiped.current = true
+          select(addDays(sel, e.clientX < from ? 7 : -7))
+        }}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = addDays(monday, i)
-          return <button type="button" key={d} aria-pressed={d === sel} disabled={d > now} aria-label={`${format(d, 'day')}${gym.has(d) ? `, ${g.gymDay}` : ''}`} onClick={() => select(d)}>
+          return <button type="button" key={d} aria-pressed={d === sel} disabled={d > now} aria-label={`${format(d, 'day')}${gym.has(d) ? `, ${g.gymDay}` : ''}`} onClick={() => { if (!swiped.current) select(d); swiped.current = false }}>
             <span>{weekdays[i]}</span><b>{+d.slice(8)}</b>{gym.has(d) && <i className="gm-dot" aria-hidden="true" />}
           </button>
         })}
