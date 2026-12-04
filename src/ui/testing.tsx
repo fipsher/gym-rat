@@ -23,6 +23,10 @@ export const climberData = (more: Partial<Data> = {}): Data => ({
   weeks: [{ from: '2026-11-02', days: { gym: [1, 4], climbing: [5], dance: [], sport: [6] } }], ...more,
 })
 
+/** The same, with D (Thursday) a gym day too, so Today shows a workout. */
+export const gymDayData = (more: Partial<Data> = {}): Data =>
+  climberData({ weeks: [{ from: '2026-11-02', days: { gym: [1, 3, 4], climbing: [5], dance: [], sport: [6] } }], ...more })
+
 export const stored = (): Data => JSON.parse(localStorage.getItem('gymrat')!)
 
 export function openApp(data?: Data) {

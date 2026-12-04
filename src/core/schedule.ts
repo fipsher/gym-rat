@@ -2,11 +2,17 @@ import { ACTIVITIES } from './data'
 import { addDays, weekday } from './dates'
 import type { Activity, Data, Tag, WeekDays } from './types'
 
+const weekOn = (d: Data, date: string) => d.weeks.filter(w => w.from <= date).sort((a, b) => (a.from < b.from ? 1 : -1))[0]
+
 export function activitiesOn(d: Data, date: string): Activity[] {
   if (d.days[date]) return d.days[date]
-  const week = d.weeks.filter(w => w.from <= date).sort((a, b) => (a.from < b.from ? 1 : -1))[0]
+  const week = weekOn(d, date)
   return week ? ACTIVITIES.filter(a => week.days[a].includes(weekday(date))) : []
 }
+
+/** A planned gym day, or any day when no gym days are fixed and this day was not changed by hand. */
+export const gymToday = (d: Data, date: string) =>
+  activitiesOn(d, date).includes('gym') || (!d.days[date] && !weekOn(d, date)?.days.gym.length)
 
 const hasGym = (d: Data, date: string) => activitiesOn(d, date).includes('gym')
 export const doneOn = (d: Data, date: string) => d.sessions.some(s => s.date === date)

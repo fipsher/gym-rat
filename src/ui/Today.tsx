@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
-import { doneOn, nextDay } from '../core/schedule'
+import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
   acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, optionsFor, previewWorkout, rotateIfDue, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
@@ -53,6 +53,28 @@ export function Today() {
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       <DaySummary items={next.items} />
       <Preview items={next.items} />
+      <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
+    </main>
+  }
+
+  if (!gymToday(data, date) && !draft && !again) {
+    const acts = activitiesOn(data, date)
+    const climbing = acts.includes('climbing'), dance = acts.includes('dance')
+    const next = previewWorkout(data, nextDay(data), date, date)
+    return <main className="page" key="off">
+      <Heading>{climbing ? t.today.climbTitle : dance ? t.activity.dance : t.today.restTitle}</Heading>
+      {dance && <p className="tip dance">{t.today.dance}</p>}
+      {climbing && <div className="box">
+        <p>{t.today.climbText}</p>
+        <ol className="warm-list">{t.today.climbWarmUp.map(s => <li key={s}>{s}</li>)}</ol>
+      </div>}
+      <Notices />
+      {!climbing && !dance && <>
+        <p>{t.today.restText}</p>
+        <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
+        <DaySummary items={next.items} />
+        <Preview items={next.items} />
+      </>}
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
   }
