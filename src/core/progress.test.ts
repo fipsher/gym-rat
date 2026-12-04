@@ -76,3 +76,23 @@ test('breaks', () => {
   expect(afterBreak(byId['pull-up'], 3, 56).value).toBe(3)
   expect(afterBreak(byId['bench-press'], 15, 14).value).toBe(15)
 })
+
+const step = (reps: number, feedback: Feedback, o: { sessions?: number; goodsNeeded?: 2 | 3; good?: number; hard?: number; changed?: boolean; value?: number } = {}) =>
+  applyResult(byId['bench-press'], start(50, { sessions: o.sessions ?? 3, good: o.good ?? 0, hard: o.hard ?? 0, reps }),
+    { value: o.value ?? 50, reps, changed: o.changed ?? false, feedback }, { date: D, goodsNeeded: o.goodsNeeded ?? 2, range: { low: 6, high: 8 } }).target
+
+test('good adds a rep', () => expect(step(6, 'good')).toMatchObject({ value: 50, reps: 7 }))
+test('good at the top steps the weight and resets reps', () => expect(step(8, 'good')).toMatchObject({ value: 52.5, reps: 6 }))
+test('from 50 years the weight step needs two goods at the top', () => {
+  expect(step(8, 'good', { goodsNeeded: 3 })).toMatchObject({ value: 50, reps: 8, good: 1 })
+  expect(step(8, 'good', { goodsNeeded: 3, good: 1 })).toMatchObject({ value: 52.5, reps: 6 })
+})
+test('easy steps the weight and keeps reps', () => {
+  expect(step(7, 'easy', { sessions: 5 })).toMatchObject({ value: 52.5, reps: 7 })
+  expect(step(7, 'easy', { sessions: 1 })).toMatchObject({ value: 55, reps: 7 })
+})
+test('hard keeps, two hard lower the weight and keep reps', () => {
+  expect(step(7, 'hard')).toMatchObject({ value: 50, reps: 7, hard: 1 })
+  expect(step(7, 'hard', { hard: 1 })).toMatchObject({ value: 47.5, reps: 7 })
+})
+test('typed weight keeps reps', () => expect(step(7, 'good', { changed: true, value: 45 })).toMatchObject({ value: 45, reps: 8 }))

@@ -34,7 +34,7 @@ export const profile = shape({
 export const common = {
   language: oneOf('en', 'uk'),
   profile: orNull(profile),
-  targets: record(targetKey, shape({ value: num, good: num, hard: num, sessions: num, last: isDate })),
+  targets: record(targetKey, shape({ value: num, good: num, hard: num, sessions: num, last: isDate, reps: maybe(num) })),
   swappedOut: list(exercise),
   weeks: list(shape({ from: isDate, days: shape(Object.fromEntries(ACTIVITIES.map(a => [a, weekdays]))) })),
   days: record(isDate, list(oneOf(...ACTIVITIES))),
@@ -43,5 +43,5 @@ export const common = {
   reminded: orNull(isDate),
   notices: list(shape({ kind: oneOf('easier', 'offerHarder'), from: exercise, to: exercise })),
 }
-export const entries = list(shape({ id: exercise, sets: num, reps: num, value: num, feedback }))
+export const entries = list(shape({ id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
 export const draftItem = shape({ done: bool, value: maybe(num), feedback, swap: maybe(exercise) })

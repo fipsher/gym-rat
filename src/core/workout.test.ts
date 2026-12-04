@@ -27,7 +27,7 @@ const planned = (d: Data, n: number) => d.plan!.days[n].items.map(i => i.id)
 
 test('finish logs only ticked', () => {
   const d = done(tick(tick(fresh(), 'bench-press'), 'lateral-raise'))
-  expect(d.sessions).toEqual([{ date: D, day: 'chestShouldersArms', entries: [{ id: 'bench-press', sets: 3, reps: 6, value: 37.5 }, { id: 'lateral-raise', sets: 3, reps: 10, value: 4 }] }])
+  expect(d.sessions).toEqual([{ date: D, day: 'chestShouldersArms', entries: [{ id: 'bench-press', sets: 3, reps: 6, low: 6, value: 37.5 }, { id: 'lateral-raise', sets: 3, reps: 10, low: 10, value: 4 }] }])
   expect(nextDay(d)).toBe(1)
   expect(Object.keys(d.targets).sort()).toEqual(['bench-press@6', 'lateral-raise@10'])
   expect(d.draft).toBeNull()
@@ -39,7 +39,22 @@ test('nothing ticked', () => {
 })
 
 test('unchanged tick stores the planned value', () =>
-  expect(done(tick(fresh(), 'bench-press')).targets['bench-press@6']).toEqual({ value: 37.5, good: 1, hard: 0, sessions: 1, last: D }))
+  expect(done(tick(fresh(), 'bench-press')).targets['bench-press@6']).toEqual({ value: 37.5, good: 0, hard: 0, sessions: 1, last: D, reps: 7 }))
+
+test('old target without reps starts at the bottom', () =>
+  expect(item({ ...fresh(), targets: { 'bench-press@6': at(50) } }, 'bench-press')).toMatchObject({ reps: 6, low: 6 }))
+test('reps outside the range are clamped', () =>
+  expect(item({ ...fresh(), targets: { 'bench-press@6': at(50, { reps: 12 }) } }, 'bench-press').reps).toBe(8))
+test('a restart resets reps', () => {
+  const last = addDays(D, -60)
+  const d: Data = { ...fresh(), targets: { 'bench-press@6': at(50, { reps: 8, last }) }, sessions: [{ date: last, day: 'backLegs', entries: [] }] }
+  expect(item(d, 'bench-press').reps).toBe(6)
+})
+test('finish records reps done and low', () => {
+  const d = done(tick({ ...fresh(), targets: { 'bench-press@6': at(37.5, { reps: 8 }) } }, 'bench-press'))
+  expect(d.sessions[0].entries[0]).toMatchObject({ reps: 8, low: 6 })
+  expect(d.targets['bench-press@6']).toMatchObject({ value: 40, reps: 6 })
+})
 
 test('a changed weight is logged and becomes the base; warm-up follows it', () => {
   const d = editItem(fresh(), 'bench-press', { done: true, value: 60 })
@@ -63,7 +78,7 @@ test('two goods on lighter days still progress', () => {
   d = done(tick(d, 'seated-row'), D)
   d = done(editItem(d, 'bench-press', { done: true }, '2026-12-07'), '2026-12-07')
   d = done(editItem(d, 'seated-row', { done: true }, '2026-12-10'), '2026-12-10')
-  expect(d.targets['seated-row@6'].value).toBe(40)
+  expect(d.targets['seated-row@6']).toMatchObject({ value: 37.5, reps: 8 })
 })
 
 test('undo restores everything, and goes away when the next workout begins', () => {
@@ -133,7 +148,7 @@ test('profile change mid-draft applies from the next workout', () => {
   const changed = updateProfile(d, { ...shapeGlutes, pain: ['shoulder'] }, D)
   expect(todaysWorkout(changed, D)).toEqual(todaysWorkout(d, D))
   const next = done(changed)
-  expect(next.sessions[0].entries).toEqual([{ id: 'bench-press', sets: 3, reps: 6, value: 37.5 }])
+  expect(next.sessions[0].entries).toEqual([{ id: 'bench-press', sets: 3, reps: 6, low: 6, value: 37.5 }])
   expect(todaysWorkout(next, D)).toMatchObject({ day: 'legsGlutes', items: [{ reps: 10 }, {}, {}, {}, {}] })
 })
 
@@ -177,7 +192,7 @@ test('after a month off both next workouts are lighter, and the target changes o
   }
   expect(item(d, 'bench-press').planned).toBe(40)
   const end = done(tick(d, 'bench-press'))
-  expect(end.targets['bench-press@6']).toMatchObject({ value: 40, good: 1 })
+  expect(end.targets['bench-press@6']).toMatchObject({ value: 40, reps: 7 })
   expect(end.targets['squat@6'].value).toBe(60)
   expect(item(end, 'seated-row', '2026-12-05').planned).toBe(40)
 })

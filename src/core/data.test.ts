@@ -11,6 +11,12 @@ test('full and empty data are accepted unchanged', () => {
   expect(parseData(JSON.stringify(emptyData('uk')))).toEqual({ ok: true, data: emptyData('uk') })
 })
 
+test('reps on a target and low on an entry are valid, and optional', () => {
+  const ok = { targets: { 'squat@6': { value: 60, good: 0, hard: 0, sessions: 1, last: '2026-11-01', reps: 7 } }, sessions: [{ ...fullData.sessions[0], entries: [{ id: 'squat', sets: 3, reps: 7, low: 6, value: 60 }] }] }
+  expect(parse(ok)).toEqual({ ok: true, data: { ...fullData, ...ok } })
+  expect(parse({ targets: { 'squat@6': { value: 60, good: 0, hard: 0, sessions: 1, last: '2026-11-01', reps: 'x' } } })).toEqual(invalid)
+})
+
 test('not JSON and newer versions are told apart', () => {
   expect(parseData('{oops')).toEqual({ ok: false, reason: 'notJson' })
   expect(parseData('{"version":3}')).toEqual({ ok: false, reason: 'newerVersion' })

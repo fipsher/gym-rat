@@ -39,7 +39,7 @@ test('a workout in progress keeps exercises, ticks, weights, sets and reps', () 
     ['squat', 2, 6, true], ['bench-press', 3, 6, false], ['seated-row', 3, 6, false], ['assisted-pull-up', 3, 10, false], ['dead-hang', 3, 0, false],
   ])
   const end = finish(d, D) as { data: Data }
-  expect(end.data.sessions.at(-1)).toEqual({ date: D, day: 'A', entries: [{ id: 'squat', sets: 2, reps: 6, value: 50 }] })
+  expect(end.data.sessions.at(-1)).toEqual({ date: D, day: 'A', entries: [{ id: 'squat', sets: 2, reps: 6, low: 6, value: 50 }] })
   expect(todaysWorkout(end.data, D).day).toBe('chestShouldersArms')
 })
 

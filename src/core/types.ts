@@ -55,13 +55,15 @@ export interface PlanItem { place: Place; main: boolean; id: string | null; fill
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string }
 export type Feedback = 'easy' | 'good' | 'hard'
-export interface Target { value: number; good: number; hard: number; sessions: number; last: string }
+/** reps: current reps inside the range of a loaded exercise; missing means the bottom. */
+export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
 export type WeekDays = Record<Activity, number[]> // 0 = Monday
 export interface Week { from: string; days: WeekDays }
 
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
-export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback }
+export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback
+  /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
 export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
 export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
