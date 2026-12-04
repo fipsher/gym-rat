@@ -34,21 +34,27 @@ export function afterBreak(ex: Exercise, value: number, daysOff: number): { valu
 
 /** prev.value is the planned value, after any break reduction. */
 export function applyResult(
-  ex: Exercise, prev: Target, r: { value: number; changed: boolean; feedback?: Feedback },
-  ctx: { date: string; goodsNeeded: 2 | 3 },
+  ex: Exercise, prev: Target, r: { value: number; reps?: number; changed: boolean; feedback?: Feedback },
+  ctx: { date: string; goodsNeeded: 2 | 3; range?: { low: number; high: number } | null },
 ): { target: Target; event?: 'easier' | 'offerHarder' } {
   const feedback = r.feedback ?? 'good'
   const base = r.changed ? r.value : prev.value
   const good = feedback === 'good' ? (r.changed ? 0 : prev.good) + 1 : 0
   const hard = feedback === 'hard' ? (r.changed ? 0 : prev.hard) + 1 : 0
-  const next = (value: number, counts = { good: 0, hard: 0 }): Target =>
-    ({ value, ...counts, sessions: prev.sessions + 1, last: ctx.date })
+  const { range } = ctx
+  const reps = range ? r.reps ?? range.low : undefined
+  const next = (value: number, counts = { good: 0, hard: 0 }, to = reps): Target =>
+    ({ value, ...counts, sessions: prev.sessions + 1, last: ctx.date, ...(to !== undefined && { reps: to }) })
 
-  if (feedback === 'easy' || good >= ctx.goodsNeeded) {
+  // Good inside a rep range adds a rep; at the top the weight waits for goodsNeeded - 1 goods there (2 from age 50).
+  if (range && feedback === 'good' && reps! < range.high) return { target: next(base, undefined, reps! + 1) }
+  if (range && feedback === 'good' && good < ctx.goodsNeeded - 1) return { target: next(base, { good, hard: 0 }) }
+
+  if (feedback === 'easy' || good >= ctx.goodsNeeded - (range ? 1 : 0)) {
     let value = harder(ex, base)
     if (feedback === 'easy' && prev.sessions < 3) value = harder(ex, value)
     const atTop = isHelp(ex) ? value === 0 : value === base
-    return { target: next(value), ...(atTop && harderOf[ex.id] ? { event: 'offerHarder' } : {}) }
+    return { target: next(value, undefined, feedback === 'good' ? range?.low : reps), ...(atTop && harderOf[ex.id] ? { event: 'offerHarder' } : {}) }
   }
   if (hard >= 2) {
     const value = lighter(ex, base)

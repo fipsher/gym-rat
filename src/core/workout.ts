@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
 import { ageOn, daysBetween } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
-import { firstValue, repsFor, setsFor, targetKey, warmUp } from './dose'
+import { firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
@@ -10,7 +10,8 @@ import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notic
 
 export interface Item {
   /** In the day's list of places. */ index: number
-  ex: Exercise; sets: number; reps: number
+  ex: Exercise; sets: number
+  /** Reps for today, inside low..high; low is the key's rep count. */ reps: number; low: number; high: number
   planned: number; value: number; changed: boolean; done: boolean; feedback?: Feedback
   warmUp: { reps: number; weight: number }[]
   /** Fewer than 3 sessions on this target, or restarted after a long break. */
@@ -61,16 +62,18 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     const edit = draft.items[index]
     if (!place.id || (++before > 4 && draft.short && !edit?.done)) continue
     const ex = byId[place.id]
-    const reps = repsFor(p, place.main, ex)
-    const rest = afterBreak(ex, firstValue(p, ex, reps, d.targets, date), daysOff(d, ex, reps, breakDate))
+    const low = repsFor(p, place.main, ex)
+    const range = repRange(p, place.main, ex)
+    const rest = afterBreak(ex, firstValue(p, ex, low, d.targets, date), daysOff(d, ex, low, breakDate))
+    const reps = range && !rest.restart ? Math.min(range.high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low
     const value = edit?.value ?? rest.value
     // Easier does not stack with the lighter day: one set off at most.
     const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
     items.push({
-      index, ex, reps, value, planned: rest.value, changed: value !== rest.value,
+      index, ex, reps, low, high: range?.high ?? low, value, planned: rest.value, changed: value !== rest.value,
       sets: Math.max(1, setsFor(p, place, ex) - cut),
       done: edit?.done ?? false, feedback: edit?.feedback, warmUp: warmUp(ex, place.main, value),
-      learning: rest.restart || (d.targets[targetKey(ex, reps)]?.sessions ?? 0) < 3,
+      learning: rest.restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3,
     })
   }
   return {
@@ -168,13 +171,13 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const notices: Notice[] = []
   let plan = d.plan!
   for (const i of ticked) {
-    const key = targetKey(i.ex, i.reps)
+    const key = targetKey(i.ex, i.low)
     const old = targets[key]
     const eased = !old || old.value !== i.planned
     const { target, event } = applyResult(i.ex, {
       value: i.planned, last: date, good: eased ? 0 : old.good, hard: eased ? 0 : old.hard,
       sessions: i.learning && (old?.sessions ?? 0) >= 3 ? 0 : old?.sessions ?? 0,
-    }, i, { date, goodsNeeded: ageOn(p.birthday, date) >= 50 ? 3 : 2 })
+    }, i, { date, goodsNeeded: ageOn(p.birthday, date) >= 50 ? 3 : 2, range: i.high > i.low ? { low: i.low, high: i.high } : null })
     targets[key] = target
 
     const from = i.ex.id
@@ -199,7 +202,8 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
       notices: [...d.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
-        entries: ticked.map(({ ex, sets, reps, value, feedback }) => ({ id: ex.id, sets, reps, value, ...(feedback && { feedback }) })),
+        entries: ticked.map(({ ex, sets, reps, low, high, value, feedback }) =>
+          ({ id: ex.id, sets, reps, value, ...(high > low && { low }), ...(feedback && { feedback }) })),
       }],
     },
   }

@@ -17,6 +17,13 @@ export function repsFor(p: Profile, main: boolean, ex: Exercise): number {
   return p.style === 'stronger' ? 10 : 12
 }
 
+/** Double progression: reps climb inside this range before the weight does. Its bottom is repsFor. */
+export function repRange(p: Profile, main: boolean, ex: Exercise): { low: number; high: number } | null {
+  if (!isLoaded(ex) || ex.id === 'farmer-carry' || isHelp(ex)) return null
+  const low = repsFor(p, main, ex)
+  return { low, high: low + (low === 12 ? 3 : 2) }
+}
+
 export const targetKey = (ex: Exercise, reps: number) => (isLoaded(ex) ? `${ex.id}@${reps}` : ex.id)
 
 // Steps. A weight sits on a grid: 2.5 kg, or for dumbbells 1 kg up to 10 and then 2 kg.
