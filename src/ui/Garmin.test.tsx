@@ -400,3 +400,25 @@ test('day navigation renders in Ukrainian', async () => {
   await user.click(screen.getByRole('button', { name: 'Попередній день' }))
   expect(screen.getAllByRole('button', { name: 'Сьогодні' })).toHaveLength(2) // tab bar and panel
 })
+
+test('swiping the strip moves a week, clamped to today; a plain tap still picks the chip', async () => {
+  garmin(); connected({})
+  await progress()
+  const strip = screen.getByRole('group', { name: 'Week' })
+  const swipe = (from: number, to: number, on: Element = strip) => { fireEvent.pointerDown(on, { clientX: from }); fireEvent.pointerUp(on, { clientX: to }) }
+  swipe(200, 140) // left: forward a week, clamped to today
+  expect(title('Thursday 3 December')).toBeTruthy()
+  swipe(140, 200) // right: back a week
+  expect(title('Thursday 26 November')).toBeTruthy()
+  swipe(200, 140)
+  expect(title('Thursday 3 December')).toBeTruthy()
+  fireEvent.pointerUp(strip, { clientX: 0 }) // stray pointerup without a pointerdown
+  expect(title('Thursday 3 December')).toBeTruthy()
+  const chip = within(strip).getByRole('button', { name: /Tuesday 1 December/ })
+  swipe(150, 200, chip) // a swipe that ends on a chip: its click must not pick the chip
+  fireEvent.click(chip)
+  expect(title('Thursday 26 November')).toBeTruthy()
+  swipe(100, 110) // too short: a tap
+  fireEvent.click(within(strip).getByRole('button', { name: /Wednesday 25 November/ }))
+  expect(title('Wednesday 25 November')).toBeTruthy()
+})
