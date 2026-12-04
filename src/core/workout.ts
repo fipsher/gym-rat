@@ -5,7 +5,7 @@ import { firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dos
 import { afterBreak, applyResult, easierOf, harderOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
-import { isEligible } from './select'
+import { extrasDue, isEligible } from './select'
 import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WeekDays } from './types'
 
 export interface Item {
@@ -242,6 +242,13 @@ export const acceptHarder = (d: Data, n: Notice): Data => ({
   plan: replaceInPlan(d.plan!, n.from, x => (has(x, n.to) ? undefined : n.to)),
 })
 
-export const acceptExtras = (d: Data, date: string): Data =>
-  ({ ...d, undo: null, plan: refreshExtras(d.profile!, d.plan!, d.swappedOut, date) })
-export const declineExtras = (d: Data, date: string): Data => ({ ...d, plan: { ...d.plan!, extrasSince: date } })
+/** Every four weeks the extras move on by themselves, between workouts; the Today page says what changed. */
+export function rotateIfDue(d: Data, date: string): Data {
+  if (!d.plan || !extrasDue(d.plan, date) || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
+  const plan = refreshExtras(d.profile!, d.plan, d.swappedOut, date)
+  const rotated = plan.days.flatMap((day, n) => day.items.flatMap((item, i) => {
+    const from = d.plan!.days[n].items[i].id
+    return from && item.id && from !== item.id ? [{ kind: 'rotated' as const, from, to: item.id }] : []
+  }))
+  return { ...d, plan, undo: null, notices: [...d.notices.filter(n => n.kind !== 'rotated'), ...rotated] }
+}

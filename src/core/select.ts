@@ -16,4 +16,4 @@ export function isEligible(p: Profile, id: string, date: string): boolean {
   return ex.level <= [1, 2, 3, 3][p.experience] && !(ex.kind === 'B' && rawFirstWeight(p, ex, date) < 20)
 }
 
-export const extrasDue = (plan: Plan, date: string) => daysBetween(plan.extrasSince, date) >= 42
+export const extrasDue = (plan: Plan, date: string) => daysBetween(plan.extrasSince, date) >= 28

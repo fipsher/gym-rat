@@ -103,12 +103,22 @@ test('short on time, lighter day and the notices', async () => {
   expect(screen.getAllByRole('button', { name: /^Mark / })).toHaveLength(4)
 })
 
-test('fresh extras are offered after six weeks, between workouts', async () => {
+test('extras rotate by themselves, say so once, and OK clears it', async () => {
   vi.setSystemTime(new Date(2027, 0, 20, 12))
   const { user } = openApp(climberData())
-  await press(user, 'Yes, refresh')
+  expect(screen.queryByText(/Six weeks/)).toBeNull()
+  expect(screen.getByText('New this month: Rear delt fly instead of Lateral raise.')).toBeTruthy()
   expect(stored().plan!.extrasSince).toBe('2027-01-20')
   expect([0, 3].map(i => stored().plan!.days[0].items[i].id)).toEqual(['bench-press', 'rear-delt-fly'])
+  await press(user, 'OK')
+  expect(screen.queryByText(/New this month/)).toBeNull()
+  expect(stored().notices.filter(n => n.kind === 'rotated')).toEqual([])
+})
+
+test('the rotation notice reads in Ukrainian too', () => {
+  vi.setSystemTime(new Date(2027, 0, 20, 12))
+  openApp(climberData({ language: 'uk' }))
+  expect(screen.getAllByText(/^Новинка цього місяця: .+ замість .+\.$/)).toBeTruthy()
 })
 
 test('a workout left unfinished can be saved under its own day, then today goes on', async () => {

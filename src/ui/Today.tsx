@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
 import { doneOn, nextDay } from '../core/schedule'
-import { extrasDue } from '../core/select'
 import type { Data } from '../core/types'
 import {
-  acceptExtras, acceptHarder, dayMuscles, declineExtras, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  acceptHarder, dayMuscles, dismissNotice, draftOn, editItem, finish, optionsFor, previewWorkout, rotateIfDue, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -22,6 +21,9 @@ export function Today() {
   const [swapping, setSwapping] = useState(false)
   const [again, setAgain] = useState(false)
   const [message, setMessage] = useState('')
+
+  // One place for what changes by itself between workouts; the reference check avoids a save loop.
+  useEffect(() => { if (rotateIfDue(data, date) !== data) update(d => rotateIfDue(d, date)) })
 
   const draft = draftOn(data, date)
   const { day, items, missing, lighter, adjusted, grip } = todaysWorkout(data, date)
@@ -133,19 +135,22 @@ function Notices() {
   const { data, update } = useData()
   const date = useToday()
   const saveBackup = useSaveBackup()
+  const rotated = data.notices.filter(n => n.kind === 'rotated')
   const ask = (key: string, text: string, yes: [string, () => void], no?: [string, () => void]) => <div className="tip" key={key}>
     <p>{text}</p>
     <div className="two"><button type="button" className="choice" onClick={yes[1]}>{yes[0]}</button>{no && <button type="button" className="choice" onClick={no[1]}>{no[0]}</button>}</div>
   </div>
   return <>
-    {data.notices.map(n => {
+    {rotated.length > 0 && <div className="tip" key="rotated">
+      {rotated.map(n => <p key={n.from}>{t.today.rotated(ex(n.from).name, ex(n.to).name)}</p>)}
+      <div className="two"><button type="button" className="choice" onClick={() => update(d => ({ ...d, notices: d.notices.filter(n => n.kind !== 'rotated') }))}>{t.today.ok}</button></div>
+    </div>}
+    {data.notices.filter(n => n.kind !== 'rotated').map(n => {
       const [from, to] = [ex(n.from).name, ex(n.to).name]
       const dismiss = () => update(d => dismissNotice(d, n))
       return n.kind === 'easier' ? ask(n.from, t.today.easier(from, to), [t.today.ok, dismiss])
         : ask(n.from, t.today.offerHarder(from, to), [t.today.tryIt, () => update(d => acceptHarder(d, n))], [t.today.notNow, dismiss])
     })}
-    {!draftOn(data, date) && extrasDue(data.plan!, date) && ask('extras', t.today.extras,
-      [t.today.refresh, () => update(d => acceptExtras(d, date))], [t.today.keep, () => update(d => declineExtras(d, date))])}
     {backupDue(data, date) && ask('backup', t.today.backup,
       [t.today.backupNow, () => void saveBackup()], [t.today.later, () => update(d => ({ ...d, reminded: date }))])}
   </>

@@ -41,7 +41,7 @@ export const common = {
   measurements: list(shape({ date: isDate, weightKg: maybe(num), waist: maybe(num), hips: maybe(num), arm: maybe(num) })),
   lastBackup: orNull(isDate),
   reminded: orNull(isDate),
-  notices: list(shape({ kind: oneOf('easier', 'offerHarder'), from: exercise, to: exercise })),
+  notices: list(shape({ kind: oneOf('easier', 'offerHarder', 'rotated'), from: exercise, to: exercise })),
 }
 export const entries = list(shape({ id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
 export const draftItem = shape({ done: bool, value: maybe(num), feedback, swap: maybe(exercise) })
