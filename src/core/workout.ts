@@ -258,7 +258,7 @@ export function rotateIfDue(d: Data, date: string): Data {
 const noneTicked = (d: Data) => d.draft && anyDone(d.draft) ? d.draft : null
 
 export const acceptVariant = (d: Data, n: Notice): Data => ({
-  ...dismissNotice(d, n), undo: null, draft: noneTicked(d),
+  ...dismissNotice(d, n), undo: null, draft: noneTicked(d), swappedOut: d.swappedOut.filter(id => id !== n.to),
   plan: replaceInPlan(d.plan!, n.from, x => (has(x, n.to) ? undefined : n.to)),
 })
 
@@ -268,7 +268,7 @@ export function offerVariants(d: Data, date: string): Data {
   if (!plan || daysBetween(plan.mainSince ?? plan.extrasSince, date) < 56 || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
   const offers = plan.days.flatMap(day => {
     const lift = day.items.find(i => i.main && i.id && variantOf[i.id] && isEligible(d.profile!, variantOf[i.id], date)
-      && !d.swappedOut.includes(variantOf[i.id]) && !has(day, variantOf[i.id]))
+      && !d.swappedOut.includes(variantOf[i.id]) && !plan.days.some(x => has(x, variantOf[i.id!])))
     return lift ? [{ kind: 'variant' as const, from: lift.id!, to: variantOf[lift.id!] }] : []
   }).filter((o, i, all) => all.findIndex(x => x.from === o.from) === i) // one tip per lift, even when two days share it
   return { ...d, plan: { ...plan, mainSince: date }, undo: null, draft: noneTicked(d), notices: [...d.notices.filter(n => n.kind !== 'variant'), ...offers] }
