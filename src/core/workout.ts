@@ -2,7 +2,7 @@ import { byId } from './catalogue'
 import { ageOn, daysBetween } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
 import { firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
-import { afterBreak, applyResult, easierOf, harderOf } from './progress'
+import { afterBreak, applyResult, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
 import { extrasDue, isEligible } from './select'
@@ -214,7 +214,7 @@ export function undoFinish(d: Data): Data {
   if (!d.undo) return d
   const { plan, targets, draft, notices } = d.undo
   // Only finish adds sessions; dropping the newest keeps recordings attached to older ones since.
-  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, undo: null }
+  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, undo: null }
 }
 
 const rebuild = (d: Data, date: string): Data => ({
@@ -245,10 +245,31 @@ export const acceptHarder = (d: Data, n: Notice): Data => ({
 /** Every four weeks the extras move on by themselves, between workouts; the Today page says what changed. */
 export function rotateIfDue(d: Data, date: string): Data {
   if (!d.plan || !extrasDue(d.plan, date) || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
-  const plan = refreshExtras(d.profile!, d.plan, d.swappedOut, date)
+  // refreshExtras restarts extrasSince, which mainSince falls back on, so pin it first.
+  const plan = { ...refreshExtras(d.profile!, d.plan, d.swappedOut, date), mainSince: d.plan.mainSince ?? d.plan.extrasSince }
   const rotated = plan.days.flatMap((day, n) => day.items.flatMap((item, i) => {
     const from = d.plan!.days[n].items[i].id
     return from && item.id && from !== item.id ? [{ kind: 'rotated' as const, from, to: item.id }] : []
   }))
-  return { ...d, plan, undo: null, notices: [...d.notices.filter(n => n.kind !== 'rotated'), ...rotated] }
+  return { ...d, plan, undo: null, draft: noneTicked(d), notices: [...d.notices.filter(n => n.kind !== 'rotated'), ...rotated] }
+}
+
+/** The stored draft only if something is ticked; otherwise a plan change drops it so Today shows the new plan. */
+const noneTicked = (d: Data) => d.draft && anyDone(d.draft) ? d.draft : null
+
+export const acceptVariant = (d: Data, n: Notice): Data => ({
+  ...dismissNotice(d, n), undo: null, draft: noneTicked(d),
+  plan: replaceInPlan(d.plan!, n.from, x => (has(x, n.to) ? undefined : n.to)),
+})
+
+/** Every eight weeks, between workouts, each training day may get one main lift offered a variant. */
+export function offerVariants(d: Data, date: string): Data {
+  const { plan } = d
+  if (!plan || daysBetween(plan.mainSince ?? plan.extrasSince, date) < 56 || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
+  const offers = plan.days.flatMap(day => {
+    const lift = day.items.find(i => i.main && i.id && variantOf[i.id] && isEligible(d.profile!, variantOf[i.id], date)
+      && !d.swappedOut.includes(variantOf[i.id]) && !has(day, variantOf[i.id]))
+    return lift ? [{ kind: 'variant' as const, from: lift.id!, to: variantOf[lift.id!] }] : []
+  }).filter((o, i, all) => all.findIndex(x => x.from === o.from) === i) // one tip per lift, even when two days share it
+  return { ...d, plan: { ...plan, mainSince: date }, undo: null, draft: noneTicked(d), notices: [...d.notices.filter(n => n.kind !== 'variant'), ...offers] }
 }

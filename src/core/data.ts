@@ -17,7 +17,7 @@ const workout = some(shape({ place: oneOf(...PLACES), main: bool, id: orNull(exe
 const dataShape = shape({
   ...common,
   version: oneOf(2),
-  plan: orNull(shape({ days: some(shape({ theme: oneOf(...THEMES), items: workout })), extrasSince: isDate })),
+  plan: orNull(shape({ days: some(shape({ theme: oneOf(...THEMES), items: workout })), extrasSince: isDate, mainSince: maybe(isDate) })),
   sessions: list(shape({
     date: isDate, day: dayName, entries,
     garmin: maybe(shape({ id: v => Number.isInteger(v) && (v as number) > 0, minutes: num, hr: maybe(num), kcal: maybe(num) })),

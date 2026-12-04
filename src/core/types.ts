@@ -53,7 +53,7 @@ export type DayName = Theme | 'A' | 'B'
  */
 export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number }
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
-export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string }
+export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
 export type Feedback = 'easy' | 'good' | 'hard'
 /** reps: current reps inside the range of a loaded exercise; missing means the bottom. */
 export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number }
@@ -74,7 +74,7 @@ export interface Draft {
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
-export interface Notice { kind: 'easier' | 'offerHarder' | 'rotated'; from: string; to: string }
+export interface Notice { kind: 'easier' | 'offerHarder' | 'rotated' | 'variant'; from: string; to: string }
 
 export interface Data {
   version: 2

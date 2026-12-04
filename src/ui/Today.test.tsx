@@ -197,3 +197,21 @@ test('the day says what it trains, also for the next workout', async () => {
   await press(user, 'Mark Bench press as done'); await press(user, 'Finish workout')
   expect(screen.getByText(/^Mostly: .*back/)).toBeTruthy()
 })
+
+test('a main-lift offer asks to switch or keep, in both languages', async () => {
+  const { user } = openApp(climberData({ notices: [{ kind: 'variant', from: 'squat', to: 'leg-press' }] }))
+  expect(screen.getByText('8 weeks of Squat. Switch to Leg press for the next 8 weeks?')).toBeTruthy()
+  await press(user, 'Keep')
+  expect(stored().notices).toEqual([])
+  cleanup()
+  openApp(climberData({ language: 'uk', notices: [{ kind: 'variant', from: 'squat', to: 'leg-press' }] }))
+  expect(screen.getByText(/^8 тижнів .+\. Замінити на .+ на наступні 8 тижнів\?$/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Замінити' })).toBeTruthy()
+})
+
+test('Switch changes the plan', async () => {
+  const { user } = openApp(climberData({ notices: [{ kind: 'variant', from: 'squat', to: 'leg-press' }] }))
+  await press(user, 'Switch')
+  expect(stored().plan!.days.flatMap(d => d.items.map(i => i.id))).toContain('leg-press')
+  expect(stored().notices).toEqual([])
+})

@@ -9,6 +9,14 @@ export const harderOf: Record<string, string> = {
   'incline-push-up': 'push-up', 'glute-bridge': 'hip-thrust', 'assisted-pull-up': 'pull-up',
 }
 
+/** Main lifts offered as a change every 8 weeks; the pairs go both ways, so switching back gives the alternation. */
+export const variantOf: Record<string, string> = {
+  'squat': 'leg-press', 'leg-press': 'squat', 'bench-press': 'dumbbell-bench-press', 'dumbbell-bench-press': 'bench-press',
+  'romanian-deadlift': 'dumbbell-romanian-deadlift', 'dumbbell-romanian-deadlift': 'romanian-deadlift',
+  'seated-row': 'one-arm-dumbbell-row', 'one-arm-dumbbell-row': 'seated-row', 'lat-pulldown': 'machine-row', 'machine-row': 'lat-pulldown',
+  'seated-dumbbell-press': 'machine-shoulder-press', 'machine-shoulder-press': 'seated-dumbbell-press', 'incline-dumbbell-press': 'machine-chest-press',
+}
+
 /** Reps and holds only move inside these limits on their own; a typed value may be outside. */
 const limits = (ex: Exercise) =>
   ex.kind === 'W' ? { low: ex.id === 'pull-up' ? 3 : 5, high: 15 }
