@@ -63,18 +63,19 @@ export function applyResult(
   return { target: next(base, { good, hard }) }
 }
 
-export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[] }
+export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[]; last: { sets: number; reps: number } }
 
 /** One line per exercise and rep count, most recently done first. */
 export function seriesFor(d: Data): Series[] {
   const lines = new Map<string, Series>()
-  for (const s of d.sessions) for (const { id, reps, value } of s.entries) {
-    const key = `${id}@${reps}`
+  for (const s of d.sessions) for (const { id, sets, reps, value, low } of s.entries) {
+    const bottom = low ?? reps
+    const key = `${id}@${bottom}`
     const line = lines.get(key)
-    if (line) line.points.push({ date: s.date, value })
+    if (line) { line.points.push({ date: s.date, value }); line.last = { sets, reps } }
     else {
       const { kind } = byId[id]
-      lines.set(key, { id, reps, unit: kind === 'W' ? 'reps' : kind === 'H' ? 'seconds' : 'kg', points: [{ date: s.date, value }] })
+      lines.set(key, { id, reps: bottom, unit: kind === 'W' ? 'reps' : kind === 'H' ? 'seconds' : 'kg', points: [{ date: s.date, value }], last: { sets, reps } })
     }
   }
   const last = (s: Series) => s.points.at(-1)!.date
