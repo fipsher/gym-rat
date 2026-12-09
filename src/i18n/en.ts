@@ -127,7 +127,8 @@ export const en = {
     demo: (name: string) => `Drawing: ${name}`, noDemo: 'No drawing yet. See the tips and the video below.',
   },
   timer: {
-    start: (s: string) => `Start timer, ${s} s`, ready: 'Get ready', hold: 'Hold', stop: 'Stop', done: 'Time! Well done.', again: 'Start again',
+    open: (s: string) => `Start timer, ${s} s`, start: 'Start', ready: 'Get ready', hold: 'Hold', stop: 'Stop', done: 'Time! Well done.', again: 'Start again',
+    set: 'Set the time, then start', less: '5 seconds less', more: '5 seconds more', length: 'after 5 seconds to get ready', sound: 'Sound',
   },
   swap: {
     title: (name: string) => `Swap ${name}`, text: 'Other exercises that fit this place in your workout.',
@@ -163,6 +164,7 @@ export const en = {
   },
 
   me: {
+    timer: 'Timer',
     goals: 'Goals and style', body: 'Body details', pain: 'Experience and painful areas',
     applies: 'Changes apply from your next workout. History and weights stay.',
     saved: 'Saved.', swappedOut: 'Swapped-out exercises', allow: 'Allow again', noneSwapped: 'None. Exercises you swap “from now on” appear here.',

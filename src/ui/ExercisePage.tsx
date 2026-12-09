@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CARRY_SECONDS, isHelp, isLoaded, parseWeight, stepDown, stepUp } from '../core/dose'
 import type { DraftItem, Feedback } from '../core/types'
 import type { Item } from '../core/workout'
@@ -5,7 +6,7 @@ import { useT } from '../i18n'
 import { Heading, leaveField } from './common'
 import { Demo } from './Demo'
 import { MuscleMap } from './MuscleMap'
-import { Timer } from './Timer'
+import { Timer, wakeAudio } from './Timer'
 import { Video } from './Video'
 
 const FEEDBACK: Feedback[] = ['easy', 'good', 'hard']
@@ -20,6 +21,7 @@ export function ExercisePage({ item, onEdit, onSwap, onBack }: { item: Item; onE
   const unit = loaded ? t.kg : ex.kind === 'W' ? t.repsShort : t.secondsShort
   const note = isHelp(ex) ? t.exercise.help : ex.kind !== 'D' ? t.exercise.tapToChange : ex.oneDumbbell ? t.exercise.oneDumbbell : t.exercise.inEachHand
 
+  const [timing, setTiming] = useState(false)
   const set = (v: number) => onEdit({ value: v })
   const commit = (input: HTMLInputElement) => {
     const typed = parseWeight(input.value, value)
@@ -58,7 +60,8 @@ export function ExercisePage({ item, onEdit, onSwap, onBack }: { item: Item; onE
         <button type="button" aria-label={t.exercise.more} onClick={() => set(stepUp(ex, value))}>+</button>
       </div>
     </div>
-    {!counted && <Timer key={value} seconds={loaded ? CARRY_SECONDS : value} />}
+    {!counted && <button type="button" className="choice wide" onClick={() => { leaveField(); wakeAudio(); setTiming(true) }}>{t.timer.open(num(loaded ? CARRY_SECONDS : value))}</button>}
+    {timing && <Timer seconds={loaded ? CARRY_SECONDS : value} title={name} autoStart onClose={() => setTiming(false)} />}
     <div className={`box ${item.learning ? 'learning' : ''}`}>
       <h2>{t.exercise.howWasIt} <span className="muted">{item.learning ? `${t.exercise.optional}. ${t.exercise.learning}` : t.exercise.optional}</span></h2>
       <div className="feedback">{FEEDBACK.map(f =>

@@ -95,6 +95,7 @@ export interface Data {
   weighEvery?: number
   /** When the weigh-in reminder was last dismissed. */
   weighReminded?: string
+  timerMuted?: boolean
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]
 }

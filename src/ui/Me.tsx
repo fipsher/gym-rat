@@ -6,10 +6,11 @@ import { Choice, Heading, RestoreBackup, useSaveBackup, useToday } from './commo
 import { Food } from './Food'
 import { GarminSetup } from './Garmin'
 import { bodyErrors, BodyFields, ExperienceFields, goalErrors, GoalFields, toForm, toProfile } from './ProfileFields'
+import { Timer } from './Timer'
 import { Refresh } from './Update'
 
 type Part = 'goals' | 'body' | 'pain'
-type Page = Part | 'swapped' | 'food' | 'garmin' | 'credits'
+type Page = Part | 'swapped' | 'food' | 'garmin' | 'credits' | 'timer'
 
 export function Me() {
   const { t, lang, date: format } = useT()
@@ -19,6 +20,7 @@ export function Me() {
   const saveBackup = useSaveBackup()
   const back = (text = '') => { setPage(null); setMessage(text) }
 
+  if (page === 'timer') return <main className="page" key={page}><Timer seconds={30} title={t.me.timer} onClose={() => back()} /></main>
   if (page) return <main className="page" key={page}>
     <button type="button" className="back" onClick={() => back()}>‹ {t.back}</button>
     {page === 'food' ? <Food /> : page === 'swapped' ? <SwappedOut /> : page === 'garmin' ? <GarminSetup /> : page === 'credits' ? <Credits /> : <Edit part={page} onSaved={() => back(t.me.saved)} />}
@@ -36,7 +38,7 @@ export function Me() {
       </div>
     </div>
     <div className="box rows">
-      {link('goals', t.me.goals)}{link('body', t.me.body)}{link('pain', t.me.pain)}{link('swapped', t.me.swappedOut)}{link('garmin', t.me.garmin)}{link('food', t.me.food)}{link('credits', t.me.credits)}
+      {link('timer', t.me.timer)}{link('goals', t.me.goals)}{link('body', t.me.body)}{link('pain', t.me.pain)}{link('swapped', t.me.swappedOut)}{link('garmin', t.me.garmin)}{link('food', t.me.food)}{link('credits', t.me.credits)}
     </div>
     <div className="box">
       <h2>{t.me.backup}</h2>

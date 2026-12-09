@@ -183,7 +183,18 @@ a.quiet { text-decoration: none; }
 .gm-dot { position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
 .gm-get { display: grid; gap: 8px; margin: 4px 0 8px; }
 
-.timer { text-align: center; }
-.timer b { display: block; font-size: 72px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.timer.prep { background: #fff4e0; }
-.timer.hold { background: var(--soft); }
+.timer-screen { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: #f4f6f5; text-align: center;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.timer-screen .back { display: block; text-align: left; }
+.timer-screen .phase { font-size: 22px; font-weight: 700; margin: 4px 0 0; }
+.timer-screen.prep { background: #fff4e0; }
+.timer-screen.hold { background: var(--soft); }
+.pie { position: relative; width: min(78vw, 46vh, 360px); margin: 12px auto; }
+.pie svg { display: block; width: 100%; }
+.pie .rest { fill: #fff; }
+.pie .slice { fill: none; stroke: var(--green); stroke-width: 48; }
+.timer-screen.prep .slice { stroke: #d98a00; }
+.pie b { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(56px, 18vw, 110px); font-variant-numeric: tabular-nums;
+  color: var(--ink); text-shadow: 0 0 6px #fff, 0 0 14px #fff; }
+.timer-screen .weight { text-align: center; }
+.timer-screen > * { max-width: 520px; margin-left: auto; margin-right: auto; }

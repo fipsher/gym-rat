@@ -24,6 +24,7 @@ const dataShape = shape({
   })),
   weighEvery: maybe(v => Number.isInteger(v) && (v as number) >= 1),
   weighReminded: maybe(isDate),
+  timerMuted: maybe(bool),
   draft: orNull(shape({
     date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
   })),
