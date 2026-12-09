@@ -182,3 +182,8 @@ a.quiet { text-decoration: none; }
 .gm-week button:disabled { opacity: .35; }
 .gm-dot { position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
 .gm-get { display: grid; gap: 8px; margin: 4px 0 8px; }
+
+.timer { text-align: center; }
+.timer b { display: block; font-size: 72px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.timer.prep { background: #fff4e0; }
+.timer.hold { background: var(--soft); }

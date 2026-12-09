@@ -1,6 +1,15 @@
 import { byId } from './catalogue'
 import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
+import { daysBetween } from './dates'
 import type { Data, Exercise, Feedback, Target } from './types'
+
+export const WEIGH_EVERY = 14
+
+/** Counts from the last measurement, the last dismissal or the first workout, whichever is latest. */
+export const weighDue = (d: Data, date: string) => {
+  const since = [d.measurements.at(-1)?.date, d.weighReminded, d.sessions[0]?.date].filter(x => x != null).sort().at(-1)
+  return !!since && daysBetween(since, date) >= (d.weighEvery ?? WEIGH_EVERY)
+}
 
 export const easierOf: Record<string, string> = {
   'pull-up': 'assisted-pull-up', 'push-up': 'incline-push-up', 'scapular-pull-up': 'dead-hang', 'hanging-knee-raise': 'plank',

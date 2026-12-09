@@ -242,3 +242,14 @@ test('Switch changes the plan', async () => {
   expect(stored().plan!.days.flatMap(d => d.items.map(i => i.id))).toContain('leg-press')
   expect(stored().notices).toEqual([])
 })
+
+test('a weigh-in reminder comes two weeks after the last measurement and OK puts it off', async () => {
+  const sessions = [{ date: addDays(D, -30), day: 'chestShouldersArms' as const, entries: [] }]
+  const reminder = () => screen.queryByText(/Time to check your body weight/)
+  openApp(climberData({ sessions, measurements: [{ date: addDays(D, -13), weightKg: 80 }] }))
+  expect(reminder()).toBeNull()
+  cleanup()
+  const { user } = openApp(climberData({ sessions, measurements: [{ date: addDays(D, -14), weightKg: 80 }] }))
+  await press(user, 'OK')
+  expect([reminder(), stored().weighReminded]).toEqual([null, D])
+})

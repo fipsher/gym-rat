@@ -112,6 +112,7 @@ export const en = {
     switchTo: 'Switch', keep: 'Keep',
     backup: 'It has been a while since your last backup. Your data is only on this phone.', backupNow: 'Save backup', later: 'Later',
     helpShort: (kg: string) => `${kg} kg of help`,
+    weigh: 'Time to check your body weight and measurements. Add them in Progress.',
   },
 
   exercise: {
@@ -124,6 +125,9 @@ export const en = {
     video: 'Coach video', watch: 'Watch coach video', search: 'Search YouTube', offline: 'Videos need an internet connection.',
     muscles: 'Muscle map', main: 'main', also: 'also works', front: 'Front', backSide: 'Back',
     demo: (name: string) => `Drawing: ${name}`, noDemo: 'No drawing yet. See the tips and the video below.',
+  },
+  timer: {
+    start: (s: string) => `Start timer, ${s} s`, ready: 'Get ready', hold: 'Hold', stop: 'Stop', done: 'Time! Well done.', again: 'Start again',
   },
   swap: {
     title: (name: string) => `Swap ${name}`, text: 'Other exercises that fit this place in your workout.',
@@ -154,6 +158,7 @@ export const en = {
     chart: (name: string, a: string, b: string) => `${name}: from ${a} to ${b}`,
     measurements: 'Measurements', optional: 'Optional. Same time of day works best.',
     weightKg: 'Body weight', waist: 'Waist', hips: 'Hips', arm: 'Upper arm',
+    remindEvery: 'Remind me every', days: 'days',
     add: 'Add for today', remove: (day: string) => `Delete measurement from ${day}`, invalid: 'Check the numbers: use plain numbers such as 72.5.',
   },
 

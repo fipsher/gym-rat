@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { byId } from '../core/catalogue'
 import { daysBetween } from '../core/dates'
 import { isHelp, parseWeight } from '../core/dose'
-import { seriesFor, type Series } from '../core/progress'
+import { seriesFor, WEIGH_EVERY, type Series } from '../core/progress'
 import type { Data, Measurement } from '../core/types'
 import { updateProfile } from '../core/workout'
 import { useT } from '../i18n'
@@ -64,6 +64,12 @@ function Measurements() {
   const date = useToday()
   const [typed, setTyped] = useState(EMPTY)
   const [bad, setBad] = useState(false)
+  const [every, setEvery] = useState(String(data.weighEvery ?? WEIGH_EVERY))
+  const remind = (v: string) => {
+    setEvery(v)
+    const n = Number(v)
+    if (Number.isInteger(n) && n >= 1 && n <= 365) update(d => ({ ...d, weighEvery: n }))
+  }
   const unit = (f: (typeof FIELDS)[number]) => (f === 'weightKg' ? t.kg : t.cm)
 
   const add = () => {
@@ -84,6 +90,7 @@ function Measurements() {
     {FIELDS.map(f => <NumberField key={f} label={t.progress[f]} unit={unit(f)} value={typed[f]} onChange={v => { setTyped({ ...typed, [f]: v }); setBad(false) }} />)}
     <Errors list={bad ? [t.progress.invalid] : []} />
     <button type="button" className="main" onClick={add}>{t.progress.add}</button>
+    <NumberField label={t.progress.remindEvery} unit={t.progress.days} value={every} onChange={remind} />
     {data.measurements.length > 0 && <ul className="box rows plain">{data.measurements.toReversed().map(m => <li key={m.date}>
       <span><b>{format(m.date, 'short')}</b><br />{FIELDS.filter(f => m[f]).map(f => `${t.progress[f]}: ${num(m[f]!)} ${unit(f)}`).join(', ')}</span>
       <button type="button" className="tick" aria-label={t.progress.remove(format(m.date, 'day'))} onClick={() => update(d => remove(d, m, date))}>×</button>

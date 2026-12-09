@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
+import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
@@ -177,5 +178,6 @@ function Notices() {
     })}
     {backupDue(data, date) && ask('backup', t.today.backup,
       [t.today.backupNow, () => void saveBackup()], [t.today.later, () => update(d => ({ ...d, reminded: date }))])}
+    {weighDue(data, date) && ask('weigh', t.today.weigh, [t.today.ok, () => update(d => ({ ...d, weighReminded: date }))])}
   </>
 }

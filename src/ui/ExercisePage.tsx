@@ -5,6 +5,7 @@ import { useT } from '../i18n'
 import { Heading, leaveField } from './common'
 import { Demo } from './Demo'
 import { MuscleMap } from './MuscleMap'
+import { Timer } from './Timer'
 import { Video } from './Video'
 
 const FEEDBACK: Feedback[] = ['easy', 'good', 'hard']
@@ -57,6 +58,7 @@ export function ExercisePage({ item, onEdit, onSwap, onBack }: { item: Item; onE
         <button type="button" aria-label={t.exercise.more} onClick={() => set(stepUp(ex, value))}>+</button>
       </div>
     </div>
+    {!counted && <Timer key={value} seconds={loaded ? CARRY_SECONDS : value} />}
     <div className={`box ${item.learning ? 'learning' : ''}`}>
       <h2>{t.exercise.howWasIt} <span className="muted">{item.learning ? `${t.exercise.optional}. ${t.exercise.learning}` : t.exercise.optional}</span></h2>
       <div className="feedback">{FEEDBACK.map(f =>

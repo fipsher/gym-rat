@@ -22,6 +22,8 @@ const dataShape = shape({
     date: isDate, day: dayName, entries,
     garmin: maybe(shape({ id: v => Number.isInteger(v) && (v as number) > 0, minutes: num, hr: maybe(num), kcal: maybe(num) })),
   })),
+  weighEvery: maybe(v => Number.isInteger(v) && (v as number) >= 1),
+  weighReminded: maybe(isDate),
   draft: orNull(shape({
     date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
   })),

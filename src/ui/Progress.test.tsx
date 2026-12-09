@@ -80,3 +80,13 @@ test('deleting a mistyped body weight goes back to the one before', async () => 
   await user.click(screen.getByRole('button', { name: /3 December/ }))
   expect(stored().profile!.weightKg).toBe(78)
 })
+
+test('the weigh-in reminder interval is saved when it is a whole number of days', async () => {
+  const user = await progress()
+  const field = screen.getByLabelText(/Remind me every/)
+  expect((field as HTMLInputElement).value).toBe('14')
+  await user.clear(field); await user.type(field, '7')
+  expect(stored().weighEvery).toBe(7)
+  await user.clear(field); await user.type(field, '0')
+  expect(stored().weighEvery).toBe(7)
+})

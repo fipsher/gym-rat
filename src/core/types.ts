@@ -91,6 +91,10 @@ export interface Data {
   lastBackup: string | null
   /** When the backup reminder was last dismissed. */
   reminded: string | null
+  /** Days between weigh-in reminders; 14 when unset. */
+  weighEvery?: number
+  /** When the weigh-in reminder was last dismissed. */
+  weighReminded?: string
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]
 }
