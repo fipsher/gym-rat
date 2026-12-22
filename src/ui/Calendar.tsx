@@ -4,12 +4,13 @@ import { ACTIVITIES } from '../core/data'
 import { addDays, weekday } from '../core/dates'
 import { gripDay } from '../core/days'
 import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
-import type { Session } from '../core/types'
-import { draftOn, previewWorkout, saveWeek, todaysWorkout } from '../core/workout'
+import type { Data, Session } from '../core/types'
+import { draftOn, editItem, historyOnly, pastWorkout, savePastWorkout, previewWorkout, saveWeek, todaysWorkout } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { Choice, Heading, useToday } from './common'
-import { DaySummary, Preview } from './Today'
+import { Choice, Heading, leaveField, useToday } from './common'
+import { SetTable } from './SetTable'
+import { DaySummary, Preview, Row } from './Today'
 import { WeekGrid } from './WeekGrid'
 
 const firstOf = (date: string) => `${date.slice(0, 7)}-01`
@@ -25,6 +26,8 @@ export function Calendar() {
   const [editingWeek, setEditingWeek] = useState(false)
   const [showList, setShowList] = useState(false)
   const [message, setMessage] = useState('')
+  const [editor, setEditor] = useState<{ base: Data; initial: Data } | null>(null)
+  const [lastEdit, setLastEdit] = useState<{ date: string; before: Data; after: Data } | null>(null)
   const day = (d: string) => format(d, 'day')
   const select = (d: string) => { setSel(d); setShowList(false) }
 
@@ -41,6 +44,15 @@ export function Calendar() {
   const status = dayStatus(data, sel, today)
   const plans = activitiesOn(data, sel)
   const done = data.sessions.filter(s => s.date === sel)
+
+  const past = pastWorkout(data, sel, today)
+  if (editor && editor.base === data && past) return <PastEditor initial={editor.initial} date={sel}
+    onCancel={() => setEditor(null)} onSave={edited => {
+      const after = savePastWorkout(data, edited, today)
+      update(d => d === data ? after : d)
+      setLastEdit({ date: sel, before: data, after })
+      setEditor(null)
+    }} />
 
   const pick = (d: string) => {
     setMessage('')
@@ -106,6 +118,11 @@ export function Calendar() {
       {upcoming && <DaySummary items={upcoming.items} />}
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}
+      {lastEdit?.after === data && lastEdit.date === sel &&
+        <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.today.undo}</button>}
+      {past && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>
+        {done.length ? t.calendar.addMissed : t.calendar.logPast}
+      </button>}
       {done.map((s, i) => <Preview key={i} items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />)}
       {upcoming && <>
         <button type="button" className="quiet" aria-expanded={showList} onClick={() => setShowList(!showList)}>{showList ? t.calendar.hideExercises : t.calendar.showExercises}</button>
@@ -122,6 +139,34 @@ export function Calendar() {
     </div>}
     <p className="muted">{t.calendar.missedNote}</p>
     {!moving && <button type="button" className="quiet" onClick={() => { setMessage(''); setEditingWeek(true) }}>{t.calendar.changeWeek}</button>}
+  </main>
+}
+
+function PastEditor({ initial, date, onCancel, onSave }: {
+  initial: Data; date: string; onCancel(): void; onSave(edited: Data): void
+}) {
+  const { t, date: format, dayName } = useT()
+  const { data } = useData()
+  const [edited, setEdited] = useState(initial)
+  const [open, setOpen] = useState<number | null>(null)
+  const { items, day, grip } = todaysWorkout(edited, date)
+  const selected = items.some(i => i.work.some(s => s.done))
+  return <main className="page" key="past" onPointerDownCapture={e => {
+    if (e.target instanceof Element && e.target.closest('button')) leaveField()
+  }}>
+    <button type="button" className="back" onClick={onCancel}><span aria-hidden>‹ </span>{t.cancel}</button>
+    <Heading>{format(date, 'record')}</Heading>
+    <h2>{dayName(day, grip)}</h2>
+    <p>{t.calendar.review}</p>
+    {historyOnly(data, date) && <p className="muted">{t.calendar.historyOnly}</p>}
+    <button type="button" className="quiet" disabled={items.every(i => i.done)}
+      onClick={() => setEdited(d => items.reduce((next, i) => editItem(next, i.index, { done: true }, date), d))}>{t.calendar.allDone}</button>
+    {items.map(i => <div key={i.index}>
+      <Row item={i} onOpen={() => setOpen(open === i.index ? null : i.index)}
+        onTick={() => setEdited(d => editItem(d, i.index, { done: !i.done }, date))} />
+      {open === i.index && <SetTable item={i} onEdit={patch => setEdited(d => editItem(d, i.index, patch, date))} />}
+    </div>)}
+    <button type="button" className="main" disabled={!selected} onClick={() => onSave(edited)}>{t.save}</button>
   </main>
 }
 

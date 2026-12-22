@@ -4,7 +4,7 @@ import type { DraftItem, Exercise, WorkSet } from '../core/types'
 import type { Item } from '../core/workout'
 import { useT } from '../i18n'
 
-type Props = { item: Item; onStep(step?: number): void; onEdit(p: Partial<DraftItem>): void }
+type Props = { item: Item; onStep?(step?: number): void; onEdit(p: Partial<DraftItem>): void }
 
 function WeightCell({ ex, value, name, change }: { ex: Exercise; value: number; name: string; change(n: number): void }) {
   const { t, num } = useT()
@@ -30,7 +30,7 @@ function WeightCell({ ex, value, name, change }: { ex: Exercise; value: number; 
 
 const increments = [0.5, 1, 1.25, 2, 2.5, 5, 10]
 
-function StepPicker({ step, onStep }: { step?: number; onStep: Props['onStep'] }) {
+function StepPicker({ step, onStep }: { step?: number; onStep: NonNullable<Props['onStep']> }) {
   const { t, num } = useT()
   const label = t.exercise
   const [custom, setCustom] = useState(false)
@@ -111,7 +111,7 @@ export function SetTable({ item, onStep, onEdit }: Props) {
         <button type="button" disabled={work.length === 1 || last.done} aria-label={label.removeSet}
           onClick={() => onEdit({ work: work.slice(0, -1) })}>− {label.remove}</button>
       </div>
-      {loaded && <StepPicker step={ex.step} onStep={onStep} />}
+      {loaded && onStep && <StepPicker step={ex.step} onStep={onStep} />}
     </div>
   </>
 }

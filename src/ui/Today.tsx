@@ -115,7 +115,7 @@ export function Today() {
   </main>
 }
 
-function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): void }) {
+export function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): void }) {
   const { t, ex } = useT()
   const dose = useDose()
   const { name } = ex(item.ex.id)

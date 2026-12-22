@@ -33,6 +33,7 @@ export const formatNumber = (lang: Lang, n: number) => n.toLocaleString(locale[l
 const styles = {
   day: { weekday: 'long', day: 'numeric', month: 'long' },
   month: { month: 'long', year: 'numeric' },
+  record: { day: 'numeric', month: 'short', year: 'numeric' },
   short: { day: 'numeric', month: 'short' },
   weekday: { weekday: 'short' },
 } as const

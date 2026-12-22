@@ -543,3 +543,29 @@ test('priority sets build up after the introductory visits and reset after a pau
   expect(item({ ...data, sessions: sessions.slice(1) }, 'seated-row').sets).toBe(2)
   expect(item(data, 'seated-row', addDays(D, 40)).sets).toBe(2)
 })
+
+test('a late finish uses the original draft and can be undone', () => {
+  const yesterday = addDays(D, -1)
+  const d = editItem(fresh(), 'bench-press', { value: 40, done: true }, yesterday)
+  const past = w.pastWorkout(d, yesterday, D)!
+  const saved = w.savePastWorkout(d, past, D)
+  expect(saved).toEqual(done(d, yesterday))
+  expect(undoFinish(saved)).toEqual(d)
+  expect(w.savePastWorkout(saved, past, D)).toBe(saved)
+  expect(w.pastWorkout(d, D, D)).toBeNull()
+  expect(w.pastWorkout(d, addDays(D, 1), D)).toBeNull()
+})
+
+test('inserting a past session keeps later results, recordings and a live draft', () => {
+  const yesterday = addDays(D, -1)
+  const later = attachRecording(done(tick(fresh(), 'bench-press')), 0, { id: 1, minutes: 45 })
+  const d = tick(later, 'seated-row')
+  const past = w.pastWorkout(d, yesterday, D)!
+  expect(past.targets).toEqual({})
+  const saved = w.savePastWorkout(d, editItem(past, 'bench-press', { done: true }, yesterday), D)
+  expect(saved.sessions.map(s => s.date)).toEqual([yesterday, D])
+  expect(saved.sessions[1]).toEqual(later.sessions[0])
+  expect(saved.targets).toEqual(d.targets)
+  expect(saved.draft).toEqual(d.draft)
+  expect(nextDay(saved)).toBe(nextDay(d))
+})
