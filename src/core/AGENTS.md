@@ -1,0 +1,28 @@
+# Training rules and saved data
+
+## Where changes belong
+
+- Start in src/core/workout.ts for the workout lifecycle. Follow its calls to
+  schedule.ts for calendar decisions, days.ts for plan construction, select.ts
+  for eligibility, dose.ts for sets and loads, and progress.ts for feedback.
+  Keep these rules independent of React and return structured results for
+  the UI to translate.
+- Use dates.ts for local YYYY-MM-DD values and day arithmetic. Monday is 0.
+  Derive today from the local calendar. UTC arithmetic inside the helpers
+  avoids daylight-saving shifts.
+- Add adjacent Vitest cases using fixtures.ts and explicit dates. For selection
+  changes, cover pain exclusions and what happens when no eligible replacement
+  exists. For plan changes, check a partially completed draft as well as a
+  fresh workout.
+
+## Compatibility
+
+- Treat exercise IDs as persistent keys. Renaming or deleting one can invalidate
+  saved plans, targets and history. Account for existing records and backups.
+- For saved fields, review `Data` in types.ts, `emptyData` and `parseData` in
+  data.ts, shared validators in checks.ts and migration in migrate.ts. Shared
+  checks also run on version 1 input. Keep older saves readable through
+  optional fields, defaults or an explicit migration.
+- Test old and current payloads, malformed input and newer versions when
+  changing parsing. Preserve completed draft items and distinguish an unreadable
+  save from an empty store. Run `npm test -- src/core src/store.test.tsx`.
