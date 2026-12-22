@@ -13,7 +13,7 @@ test('sample 1, two days', () => {
   const { days, extrasSince } = buildPlan(strongClimber, 2, [], D)
   expect(days.map(d => d.theme)).toEqual(['fullA', 'fullB'])
   expect(ids(days[0])).toEqual(['bench-press', 'squat', 'assisted-pull-up', 'romanian-deadlift', 'lateral-raise', 'tricep-pushdown', 'hanging-knee-raise'])
-  expect(ids(days[1])).toEqual(['seated-row', 'incline-dumbbell-press', 'leg-press', 'seated-dumbbell-press', 'lying-leg-curl', 'bicep-curl', 'dead-hang'])
+  expect(ids(days[1])).toEqual(['seated-row', 'incline-dumbbell-press', 'leg-press', 'bicep-curl', 'seated-dumbbell-press', 'lying-leg-curl', 'dead-hang'])
   expect(days.map(d => d.items.filter(i => i.main).length)).toEqual([3, 3])
   expect(extrasSince).toBe(D)
 })
@@ -22,7 +22,7 @@ test('sample 2, two days', () => {
   const { days } = buildPlan(shapeGlutes, 2, [], D)
   expect(days.map(d => d.theme)).toEqual(['fullA', 'fullB'])
   expect(ids(days[0])).toEqual(['squat', 'hip-thrust', 'lat-pulldown', 'dumbbell-bench-press', 'cable-kickback', 'tricep-pushdown', 'plank'])
-  expect(ids(days[1])).toEqual(['romanian-deadlift', 'split-squat', 'seated-row', 'incline-dumbbell-press', 'lying-leg-curl', 'bicep-curl', 'side-plank'])
+  expect(ids(days[1])).toEqual(['romanian-deadlift', 'seated-row', 'split-squat', 'incline-dumbbell-press', 'bicep-curl', 'lying-leg-curl', 'side-plank'])
 })
 
 test('themes per kind and day count', () => {
@@ -50,7 +50,7 @@ test('climbing puts grip work in the other plans too', () => {
   expect(last(withFocus('glutes'))).toMatchObject({ place: 'core', id: 'side-plank' })
   const places = (p: Profile, n: number, day: number) => buildPlan(p, n, [], D).days[day].items.map(i => i.place)
   expect(places(withFocus('legs', 'climbing'), 2, 1)).toContain('grip')
-  expect(places(withFocus('upper'), 2, 1)).toEqual(['row', 'incline', 'legPress', 'shoulders', 'legCurl', 'biceps', 'rear'])
+  expect(places(withFocus('upper'), 2, 1)).toEqual(['row', 'incline', 'legPress', 'biceps', 'shoulders', 'legCurl', 'rear'])
   expect(places(withFocus('upper'), 3, 2)).toEqual(['pulldown', 'row', 'rear', 'biceps', 'rear', 'side'])
 })
 
@@ -116,7 +116,7 @@ test('refresh keeps main lifts and moves extras to the next candidate', () => {
   const next = refreshExtras(shapeGlutes, plan, [], D)
   expect(next.extrasSince).toBe(D)
   expect(ids(next.days[0])).toEqual(['squat', 'hip-thrust', 'lat-pulldown', 'machine-chest-press', 'hip-abduction-machine', 'overhead-tricep-extension', 'side-plank'])
-  expect(ids(next.days[1])).toEqual(['romanian-deadlift', 'split-squat', 'seated-row', 'push-up', 'seated-leg-curl', 'hammer-curl', 'dead-bug'])
+  expect(ids(next.days[1])).toEqual(['romanian-deadlift', 'seated-row', 'split-squat', 'push-up', 'hammer-curl', 'seated-leg-curl', 'dead-bug'])
   const legs = withFocus('legs')
   expect(ids(refreshExtras(legs, buildPlan(legs, 2, [], D), [], D).days[0])).toContain('standing-calf-raise')
 })

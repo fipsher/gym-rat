@@ -30,7 +30,7 @@ test('the seven steps store profile, plan and week, and land on Calendar', async
   await press(user, 'Gym Sat'); await press(user, 'Gym Sat')
   await press(user, 'Next')
   expect(screen.getByText(/Stop if it hurts/)).toBeTruthy()
-  expect(screen.getByText('Full body A · Full body B')).toBeTruthy()
+  expect(screen.getByText('Full body — legs & chest · Full body — back & biceps')).toBeTruthy()
   await press(user, 'See my calendar')
   expect(stored().profile).toEqual(strongClimber)
   expect(stored().plan!.days.map(x => x.theme)).toEqual(['fullA', 'fullB'])

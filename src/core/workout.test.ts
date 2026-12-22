@@ -74,6 +74,18 @@ test('lighter day takes one set off pulling and grip only, same weight', () => {
   expect(todaysWorkout(second(), D).lighter).toEqual([])
 })
 
+test('dance tomorrow keeps both full-body days in sync and only reduces leg sets', () => {
+  for (const day of [0, 1]) {
+    const plan = fresh({ ...shapeGlutes, pain: ['knee'] })
+    const normal = previewWorkout(plan, day, D, D)
+    const dance = previewWorkout(toggleActivity(plan, addDays(D, 1), 'dance'), day, D, D)
+    expect(dance.day).toBe(previewWorkout(fresh(strongClimber), day, D, D).day)
+    expect(dance.lighter).toEqual(['legs'])
+    expect(dance.items.map(i => [i.ex.id, i.value, i.sets])).toEqual(normal.items.map(i =>
+      [i.ex.id, i.value, i.ex.tags.includes('legs') ? Math.max(1, i.sets - 1) : i.sets]))
+  }
+})
+
 test('two goods on lighter days still progress', () => {
   let d = toggleActivity(toggleActivity(second(), '2026-12-04', 'climbing'), '2026-12-11', 'climbing')
   d = done(tick(d, 'seated-row'), D)
@@ -200,6 +212,20 @@ test('after a month off both next workouts are lighter, and the target changes o
 
 test('regular training with one exercise unticked for weeks is not a break', () =>
   expect(item(bench('2026-11-01', ['2026-11-07', '2026-11-14', '2026-11-21', '2026-11-28']), 'bench-press').planned).toBe(50))
+
+test('both short days stay full-body, with legs and chest first then rows on the balanced plan', () => {
+  const balanced = fresh({ ...strongClimber, focus: ['allRound'] })
+  expect(shown(balanced).slice(0, 2)).toEqual(['squat', 'bench-press'])
+  expect(shown(second(balanced))[0]).toBe('seated-row')
+  for (const plan of [balanced, fresh(), fresh(shapeGlutes)]) {
+    for (const day of [plan, second(plan)]) {
+      const short = setShort(tick(day, shown(day)[0]), true)
+      const items = todaysWorkout(short, D).items
+      expect(items[0].done).toBe(true)
+      expect(items.flatMap(i => i.ex.tags)).toEqual(expect.arrayContaining(['legs', 'push', 'pull']))
+    }
+  }
+})
 
 test('short on time keeps the first four, and anything ticked', () => {
   const four = ['bench-press', 'squat', 'assisted-pull-up', 'romanian-deadlift']

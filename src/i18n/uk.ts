@@ -18,7 +18,7 @@ export const uk: Strings = {
   pain: { knee: 'Коліно', lowerBack: 'Поперек', shoulder: 'Плече', elbow: 'Лікоть', wrist: 'Зап’ясток', fingers: 'Пальці' },
   feedback: { failed: 'Не вдалося', pain: 'Біль', easy: 'Легко', good: 'Добре', hard: 'Важко' },
   theme: {
-    fullA: 'Усе тіло A', fullB: 'Усе тіло B', fullBody: 'Усе тіло', legsGlutes: 'Ноги та сідниці', legsCore: 'Ноги та кор', glutes: 'Сідниці', backArms: 'Спина та руки', backLegs: 'Спина та ноги',
+    fullA: 'Усе тіло — ноги та груди', fullB: 'Усе тіло — спина та біцепс', fullBody: 'Усе тіло', legsGlutes: 'Ноги та сідниці', legsCore: 'Ноги та кор', glutes: 'Сідниці', backArms: 'Спина та руки', backLegs: 'Спина та ноги',
     back: 'Спина', backUpper: 'Спина', chest: 'Груди', chestShoulders: 'Груди та плечі', chestShouldersArms: 'Груди, плечі та руки',
     shouldersArms: 'Плечі та руки', upperBody: 'Верх тіла', A: 'Тренування A', B: 'Тренування B',
   },

@@ -15,7 +15,7 @@ const thursday = (days: Partial<Record<'gym' | 'climbing' | 'dance' | 'sport', n
 test('a day without gym says so, shows the next workout, and it can still be done', async () => {
   const { user } = openApp(thursday({}))
   expect(screen.getByRole('heading', { name: 'No gym today' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: /^Next workout: Full body A/ })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: /^Next workout: Full body — legs & chest/ })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Finish workout' })).toBeNull()
   await press(user, 'Do it today anyway')
   expect(screen.getByRole('button', { name: 'Finish workout' })).toBeTruthy()
@@ -43,7 +43,7 @@ test('a row shows the numbers and opens the page; the round button only ticks', 
   expect(screen.getByRole('button', { name: /^Bench press/ }).textContent).toContain('2 × 6 reps, 37.5 kg')
   expect(screen.getByRole('button', { name: /^Hanging knee raise/ }).textContent).toContain('2 × 5 reps')
   await press(user, 'Mark Bench press as done')
-  expect(screen.getByRole('heading', { name: 'Full body A' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Full body — legs & chest' })).toBeTruthy()
   expect(screen.getByText('Day 1 of 2')).toBeTruthy()
   expect(stored().draft!.items[0]!.done).toBe(true)
   await press(user, /^Bench press/)
@@ -87,7 +87,7 @@ test('finish with nothing ticked says so; with a tick shows done, undo and the n
   expect(stored().sessions).toEqual([])
   await press(user, 'Mark Bench press as done'); await press(user, 'Finish workout')
   expect(screen.getByRole('heading', { name: 'Done for today' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Next workout: Full body B' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Next workout: Full body — back & biceps' })).toBeTruthy()
   expect(stored().sessions).toHaveLength(1)
   await press(user, 'Undo')
   expect(stored().sessions).toEqual([])
@@ -96,7 +96,7 @@ test('finish with nothing ticked says so; with a tick shows done, undo and the n
 
 test('the next day shows the next workout', () => {
   openApp(climberData({ sessions: [{ date: addDays(D, -1), day: 'fullA', entries: [{ id: 'bench-press', sets: 3, reps: 6, value: 40 }] }] }))
-  expect(screen.getByRole('heading', { name: 'Full body B' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Full body — back & biceps' })).toBeTruthy()
   expect(screen.getByText('Day 2 of 2')).toBeTruthy()
 })
 
@@ -170,7 +170,7 @@ test('a workout left unfinished can be saved under its own day, then today goes 
   expect(screen.getByText(/begun on Thursday 3 December/)).toBeTruthy()
   await press(again.user, 'Save it for that day')
   expect(stored().sessions).toMatchObject([{ date: D, entries: [{ id: 'bench-press' }] }])
-  expect(screen.getByRole('heading', { name: 'Full body B' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Full body — back & biceps' })).toBeTruthy()
   expect(screen.queryByText(/begun on/)).toBeNull()
 })
 

@@ -40,7 +40,7 @@ const fillBoth = [...new Set([...fillUpper, ...fillLower])]
 const day = (main: string, extra: string, fill: string[]) => ({ main: words<Place>(main), extra: words<Place>(extra), fill })
 const themes: Record<Theme, ReturnType<typeof day>> = {
   fullA: day('squat chest pulldown', 'hip calves triceps core', fillBoth),
-  fullB: day('hinge row incline', 'legPress legCurl biceps grip', fillBoth),
+  fullB: day('row hinge incline', 'legPress biceps legCurl grip', fillBoth),
   fullBody: day('squat chest row', 'oneLeg shoulders core', fillBoth),
   legsGlutes: day('squat hip hinge', 'oneLeg glute', fillLower),
   legsCore: day('squat hinge legPress', 'legCurl calves core', fillLower),
@@ -99,15 +99,15 @@ function template(p: Profile, theme: Theme) {
   const first = theme === 'fullA'
   if (planKind(p) === 'glutes') {
     if (p.pain.includes('knee')) return first
-      ? day('hip pulldown chest', 'legCurl glute triceps core', fillBoth)
+      ? day('hip chest pulldown', 'legCurl glute triceps core', fillBoth)
       : day('hinge row incline', 'glute side biceps core', fillBoth)
     return first
       ? day('squat hip pulldown', 'chest glute triceps core', fillBoth)
-      : day('hinge oneLeg row', 'incline legCurl biceps core', fillBoth)
+      : day('hinge row oneLeg', 'incline biceps legCurl core', fillBoth)
   }
   if (planKind(p) === 'upper') return first
     ? day('chest squat pullUp', 'hinge side triceps hangingCore', fillBoth)
-    : day('row incline legPress', 'shoulders legCurl biceps grip', fillBoth)
+    : day('row incline legPress', 'biceps shoulders legCurl grip', fillBoth)
   return themes[theme]
 }
 

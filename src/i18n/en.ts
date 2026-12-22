@@ -18,7 +18,7 @@ export const en = {
   pain: { knee: 'Knee', lowerBack: 'Lower back', shoulder: 'Shoulder', elbow: 'Elbow', wrist: 'Wrist', fingers: 'Fingers' } as Record<Pain, string>,
   feedback: { failed: 'Missed reps', pain: 'Pain', easy: 'Easy', good: 'Good', hard: 'Hard' } as Record<Feedback, string>,
   theme: {
-    fullA: 'Full body A', fullB: 'Full body B', fullBody: 'Full body', legsGlutes: 'Legs & glutes', legsCore: 'Legs & core', glutes: 'Glutes', backArms: 'Back & arms', backLegs: 'Back & legs',
+    fullA: 'Full body — legs & chest', fullB: 'Full body — back & biceps', fullBody: 'Full body', legsGlutes: 'Legs & glutes', legsCore: 'Legs & core', glutes: 'Glutes', backArms: 'Back & arms', backLegs: 'Back & legs',
     back: 'Back', backUpper: 'Back', chest: 'Chest', chestShoulders: 'Chest & shoulders', chestShouldersArms: 'Chest, shoulders & arms',
     shouldersArms: 'Shoulders & arms', upperBody: 'Upper body', A: 'Workout A', B: 'Workout B',
   } as Record<DayName, string>,
