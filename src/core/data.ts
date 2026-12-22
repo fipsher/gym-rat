@@ -1,4 +1,6 @@
 import { bool, common, draftItem, entries, exercise, isObject, list, maybe, num, oneOf, orNull, profile, record, shape, some } from './checks'
+import { byId } from './catalogue'
+import { isLoaded } from './dose'
 import { isDate } from './dates'
 import { PLACES, THEMES } from './days'
 import { migrateV1 } from './migrate'
@@ -24,6 +26,8 @@ const dataShape = shape({
   })),
   weighEvery: maybe(v => Number.isInteger(v) && (v as number) >= 1),
   weighReminded: maybe(isDate),
+  steps: maybe(record(k => exercise(k) && isLoaded(byId[String(k)]),
+    v => num(v) && Number(v) >= 0.01 && Number(v) <= 100 && +Number(v).toFixed(2) === v)),
   timerMuted: maybe(bool),
   draft: orNull(shape({
     date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
@@ -31,7 +35,10 @@ const dataShape = shape({
 })
 const valid = (v: unknown) => {
   if (!dataShape(v)) return false
-  const { profile, plan, draft } = v as Data
+  const { profile, plan, draft, sessions } = v as Data
+  if (draft && Object.values(draft.items).some(i => i?.work && (i.work.length > 20 || i.work.every(s => s.done) !== i.done))) return false
+  if (sessions.some(s => s.entries.some(e => (e.amounts && e.amounts.length !== e.sets)
+    || (e.weights && (!e.amounts || e.weights.length !== e.sets))))) return false
   return (profile === null) === (plan === null) && (!draft || Object.keys(draft.items).every(i => +i < draft.workout.length))
 }
 

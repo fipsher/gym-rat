@@ -103,18 +103,11 @@ button:disabled { opacity: .5; }
   .frames-2 img + img { animation-delay: -1.4s; }
 }
 @keyframes frame { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.warm { list-style: none; margin: 0; padding: 0; }
-.warm li { display: flex; justify-content: space-between; font-size: 18px; padding: 4px 0; border-top: 1px solid var(--row); }
-.numbers { display: flex; justify-content: space-around; text-align: center; }
-.numbers span { flex: 1; }
-.numbers b { display: block; font-size: 46px; line-height: 1.1; }
-.numbers i { font-style: normal; font-size: 30px; align-self: center; color: var(--muted); padding-bottom: 18px; }
 .weight { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--row); margin-top: 10px; padding-top: 10px; gap: 8px; }
 .weight button { width: 56px; height: 56px; border-radius: 15px; background: var(--soft); color: var(--green); font-size: 28px; text-align: center; flex: none; }
 .weight div { text-align: center; }
 .weight .muted { display: block; }
 .typed { font-size: 32px; font-weight: 700; white-space: nowrap; }
-.typed input { font: inherit; min-height: 44px; border: 0; border-bottom: 2px dotted #7d8a83; background: none; text-align: center; padding: 0; width: auto; field-sizing: content; }
 .feedback { display: flex; gap: 8px; }
 .feedback button { flex: 1; text-align: center; min-height: 48px; border-radius: 12px; background: var(--chip); font-weight: 600; }
 .feedback button[aria-pressed='true'] { background: var(--green); color: #fff; }
@@ -206,3 +199,34 @@ a.quiet { text-decoration: none; }
   color: var(--ink); text-shadow: 0 0 6px var(--card), 0 0 14px var(--card); }
 .timer-screen .weight { text-align: center; }
 .timer-screen > * { max-width: 520px; margin-left: auto; margin-right: auto; }
+
+.feedback { flex-wrap: wrap; margin-top: 10px; }
+.feedback button { flex-basis: 28%; padding: 6px; }
+
+.set-summary, .step-field, .set-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.set-summary { margin: 16px 0 6px; color: var(--muted); font-size: 14px; }
+.set-summary b { color: var(--green); white-space: nowrap; }
+.set-card { margin: 12px 0; background: var(--card); border-radius: 17px; }
+.set-table { width: 100%; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.set-table th, .set-table td { padding: 5px; text-align: center; }
+.set-table th:first-child { width: 31%; padding-left: 14px; text-align: left; }
+.set-table th:last-child { width: 20%; }
+.set-table thead th { height: 42px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.set-table tbody :is(th,td) { border-top: 1px solid var(--row); height: 62px; font-weight: 600; }
+.set-table tbody th { font-size: 14px; }
+.set-table .warm { background: color-mix(in srgb, var(--tip) 55%, var(--card)); }
+.set-table .warm th { color: var(--climbing); font-size: 13px; }
+.set-table .warm td { font-weight: 500; }
+.set-table input[inputmode], .step-field :is(input, select) { width: 100%; min-width: 0; text-align: center; border: 0; padding: 2px; min-height: 44px; border-radius: 10px; font: 600 17px system-ui; background: var(--chip); }
+.set-table .checked input, .step-field :is(select,input) { color: var(--green); background: var(--soft); }
+.set-table label { display: grid; place-items: center; cursor: pointer; min-height: 48px; }
+.set-table input[type=checkbox] { width: 25px; height: 25px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.set-actions, .step-field { border-top: 1px solid var(--row); padding: 4px 14px; }
+.set-actions button { min-height: 44px; font-weight: 600; color: var(--green); }
+.set-actions button:last-child, .step-field { font-size: 14px; color: var(--muted); }
+.set-actions button:disabled { opacity: .5; }
+.step-field :is(input, select) { width: 7em; font-size: 16px; }
+.load-cell { position: relative; }
+.load-buttons { display: none; position: absolute; bottom: 94%; left: 50%; transform: translateX(-50%); background: var(--card); box-shadow: 0 2px 12px #0002; border-radius: 12px; z-index: 1; }
+.load-cell:focus-within .load-buttons { display: flex; }
+.load-buttons button { width: 52px; height: 44px; font-size: 24px; color: var(--green); text-align: center; }

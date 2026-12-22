@@ -315,14 +315,14 @@ test('offer: either answer hides it, also after reopening the app', async () => 
 test('Make it easier cuts a set; Back to planned restores it', async () => {
   garmin(); connected({ '2026-12-03': POOR_DAY })
   const user = await today()
-  const before = sets(3)
+  const before = sets(2)
   expect(before).toBeGreaterThan(0)
   await user.click(screen.getByRole('button', { name: 'Make it easier' }))
   expect(screen.getByText('Easier today')).toBeTruthy()
-  expect(sets(3)).toBeLessThan(before)
-  expect(sets(2)).toBeGreaterThan(0)
+  expect(sets(2)).toBeLessThan(before)
+  expect(sets(1)).toBeGreaterThan(0)
   await user.click(screen.getByRole('button', { name: 'Back to planned' }))
-  expect(sets(3)).toBe(before)
+  expect(sets(2)).toBe(before)
   expect(screen.queryByText('Easier today')).toBeNull()
 })
 

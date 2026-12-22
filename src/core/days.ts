@@ -39,6 +39,8 @@ const fillBoth = [...new Set([...fillUpper, ...fillLower])]
 
 const day = (main: string, extra: string, fill: string[]) => ({ main: words<Place>(main), extra: words<Place>(extra), fill })
 const themes: Record<Theme, ReturnType<typeof day>> = {
+  fullA: day('squat chest pulldown', 'hip calves triceps core', fillBoth),
+  fullB: day('hinge row incline', 'legPress legCurl biceps grip', fillBoth),
   fullBody: day('squat chest row', 'oneLeg shoulders core', fillBoth),
   legsGlutes: day('squat hip hinge', 'oneLeg glute', fillLower),
   legsCore: day('squat hinge legPress', 'legCurl calves core', fillLower),
@@ -57,9 +59,9 @@ export const THEMES = Object.keys(themes) as Theme[]
 export const PLACES = Object.keys(candidates) as Place[]
 
 const plans: Record<'glutes' | 'upper' | 'balanced', Theme[][]> = {
-  glutes: ['fullBody', 'legsGlutes backArms', 'legsCore backArms glutes', 'legsCore back glutes shouldersArms'].map(words<Theme>),
-  upper: ['fullBody', 'chestShouldersArms backLegs', 'chestShoulders legsCore backUpper', 'chest backUpper legsCore shouldersArms'].map(words<Theme>),
-  balanced: ['fullBody', 'legsCore upperBody', 'legsCore chestShoulders back', 'legsCore chest back shouldersArms'].map(words<Theme>),
+  glutes: ['fullBody', 'fullA fullB', 'legsCore backArms glutes', 'legsCore back glutes shouldersArms'].map(words<Theme>),
+  upper: ['fullBody', 'fullA fullB', 'chestShoulders legsCore backUpper', 'chest backUpper legsCore shouldersArms'].map(words<Theme>),
+  balanced: ['fullBody', 'fullA fullB', 'legsCore chestShoulders back', 'legsCore chest back shouldersArms'].map(words<Theme>),
 }
 
 export const planKind = ({ focus }: Profile): keyof typeof plans =>
@@ -72,6 +74,7 @@ export const gymDayCount = (weeks: Week[]): number =>
 
 /** Grip work needs the Climbing goal; without it the place trains something else. */
 function placeFor(p: Profile, theme: Theme, place: Place): Place {
+  if (theme === 'fullB' && (place === 'core' || (place === 'grip' && planKind(p) === 'balanced'))) return p.focus.includes('climbing') ? 'grip' : 'core'
   if (!p.focus.includes('climbing')) return ({ grip: 'rear', gripMore: 'side', hangingCore: 'core', pullUp: 'pulldown' } as Partial<Record<Place, Place>>)[place] ?? place
   const toGrip = ((theme === 'backArms' || theme === 'back') && place === 'core') || (theme === 'upperBody' && place === 'biceps')
   return toGrip ? 'grip' : place
@@ -90,15 +93,44 @@ export function fillPlace(item: PlanItem, id: string | undefined): PlanItem {
   return { ...rest, id: id ?? null, ...(id && !candidates[item.place].includes(id) && { filled: true as const }) }
 }
 
+// The first four places also form a complete short workout.
+function template(p: Profile, theme: Theme) {
+  if (theme !== 'fullA' && theme !== 'fullB') return themes[theme]
+  const first = theme === 'fullA'
+  if (planKind(p) === 'glutes') {
+    if (p.pain.includes('knee')) return first
+      ? day('hip pulldown chest', 'legCurl glute triceps core', fillBoth)
+      : day('hinge row incline', 'glute side biceps core', fillBoth)
+    return first
+      ? day('squat hip pulldown', 'chest glute triceps core', fillBoth)
+      : day('hinge oneLeg row', 'incline legCurl biceps core', fillBoth)
+  }
+  if (planKind(p) === 'upper') return first
+    ? day('chest squat pullUp', 'hinge side triceps hangingCore', fillBoth)
+    : day('row incline legPress', 'shoulders legCurl biceps grip', fillBoth)
+  return themes[theme]
+}
+
+function twoDaySets(p: Profile, place: Place, main: boolean) {
+  if (place === 'row' && p.focus.includes('back')) return 4
+  if (place === 'side' && p.focus.includes('upper')) return 3
+  if ((place === 'biceps' || place === 'triceps') && p.focus.includes('arms')) return 3
+  if (place === 'core' && p.focus.includes('core')) return 3
+  if ((place === 'chest' || place === 'incline') && planKind(p) === 'glutes') return 2
+  return main ? 3 : 2
+}
+
 export function buildPlan(p: Profile, gymDays: number, swappedOut: string[], date: string): Plan {
   const used: (string | null)[] = []
   const days = plans[planKind(p)][gymDays - 1].map(theme => {
-    const { main, extra, fill } = themes[theme]
+    const { main, extra, fill } = template(p, theme)
     const items: PlanItem[] = []
     for (const [i, wanted] of [...main, ...extra].entries()) {
       const place = placeFor(p, theme, wanted)
       const fit = suitable(p, candidates[place], fill, items.map(x => x.id), swappedOut, date)
-      items.push(fillPlace({ place, main: i < main.length, id: null }, fit.find(id => !used.includes(id)) ?? fit[0]))
+      const mainLift = i < main.length
+      const sets = gymDays === 2 ? twoDaySets(p, place, mainLift) : undefined
+      items.push(fillPlace({ place, main: mainLift, id: null, sets }, fit.find(id => !used.includes(id)) ?? fit[0]))
     }
     used.push(...items.map(x => x.id))
     return { theme, items }
@@ -125,11 +157,14 @@ export function refreshExtras(p: Profile, plan: Plan, swappedOut: string[], date
 }
 
 /** Lifts whose usual weight setup asks for: level does not matter, pain does. */
-export const mainLiftsToAsk = (p: Profile): string[] =>
-  ([planKind(p) === 'glutes' ? ['squat', 'hip', 'row'] : ['squat', 'chest', 'row']] as Place[][])[0].reduce<string[]>((lifts, place) => {
+export const mainLiftsToAsk = (p: Profile): string[] => {
+  const places: Place[] = planKind(p) !== 'glutes' ? ['squat', 'chest', 'row']
+    : p.pain.includes('knee') ? ['hip', 'pulldown', 'row'] : ['squat', 'hip', 'row']
+  return places.reduce<string[]>((lifts, place) => {
     const id = candidates[place].find(x => !lifts.includes(x) && byId[x].kind !== 'W' && !hurts(p, byId[x]))
     return id ? [...lifts, id] : lifts
   }, [])
+}
 
 export const placeOf = (id: string): Place => PLACES.find(place => candidates[place].includes(id)) ?? 'core'
 

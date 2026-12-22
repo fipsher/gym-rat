@@ -30,7 +30,7 @@ test('changing goals rebuilds the plan and keeps history', async () => {
   await press(user, 'Upper body'); await press(user, 'Climbing'); await press(user, 'Save')
   expect(screen.getByText('Choose at least one focus.')).toBeTruthy()
   await press(user, 'Glutes'); await press(user, 'Save')
-  expect([stored().profile!.focus, stored().plan!.days[0].theme, stored().sessions]).toEqual([['glutes'], 'legsGlutes', sessions])
+  expect([stored().profile!.focus, stored().plan!.days[0].theme, stored().sessions]).toEqual([['glutes'], 'fullA', sessions])
 })
 
 test('body details keep known weights and are validated', async () => {

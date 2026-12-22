@@ -29,13 +29,13 @@ test('months move with the arrows, Today returns, weeks start on Monday', async 
 })
 
 test('day names say what is planned; a gym day shows its theme, the lighter note and the exercises', async () => {
-  const user = await calendar({ sessions: [{ date: '2026-12-01', day: 'chestShouldersArms', entries: [] }] })
+  const user = await calendar({ sessions: [{ date: '2026-12-01', day: 'fullA', entries: [] }] })
   await press(user, 'Friday 4 December: Gym')
-  expect(screen.getByText('Gym: Back, legs & grip')).toBeTruthy()
+  expect(screen.getByText('Gym: Full body B')).toBeTruthy()
   expect(screen.getByText(/Fewer pulling and grip sets/)).toBeTruthy()
   await press(user, 'Show exercises')
   expect(screen.getByText('Seated row')).toBeTruthy()
-  expect(screen.getAllByText(/^2 × 6 reps, 37.5 kg$/)).toHaveLength(1)
+  expect(screen.getAllByText(/^1 × 8 reps, 37.5 kg$/)).toHaveLength(1)
 })
 
 test('move: past and gym days are refused and keep move mode, a free day works', async () => {
@@ -45,7 +45,7 @@ test('move: past and gym days are refused and keep move mode, a free day works',
   expect(screen.getByText('Pick today or a later day.')).toBeTruthy()
   await press(user, /^Tuesday 8 December/)
   expect(screen.getByText(/already a gym day/)).toBeTruthy()
-  expect(screen.getByText(/Moving “Chest, shoulders & arms”/)).toBeTruthy()
+  expect(screen.getByText(/Moving “Full body A”/)).toBeTruthy()
   await press(user, /^Monday 7 December/)
   expect(screen.getByText(/Moved to Monday 7 December/)).toBeTruthy()
   expect([activitiesOn(stored(), '2026-12-04'), activitiesOn(stored(), '2026-12-07')]).toEqual([[], ['gym']])
@@ -54,9 +54,9 @@ test('move: past and gym days are refused and keep move mode, a free day works',
 test('skip names the day the workout moves to; gym can be added', async () => {
   const user = await calendar()
   await press(user, /^Friday 4 December/); await press(user, 'Skip')
-  expect(screen.getByText(/“Chest, shoulders & arms” moves to Tuesday 8 December/)).toBeTruthy()
+  expect(screen.getByText(/“Full body A” moves to Tuesday 8 December/)).toBeTruthy()
   await press(user, '+ Add gym')
-  expect(screen.getByText(/Gym added. “Chest, shoulders & arms”/)).toBeTruthy()
+  expect(screen.getByText(/Gym added. “Full body A”/)).toBeTruthy()
 })
 
 test('climbing toggles on any day, also in the past', async () => {
@@ -109,7 +109,7 @@ test('the gym line comes last, right above its exercises', async () => {
 test('a third gym day shows the new training days before saving, and says so afterwards', async () => {
   const user = await calendar()
   await press(user, 'Change my usual week')
-  expect(screen.getByText('Chest, shoulders & arms · Back, legs & grip')).toBeTruthy()
+  expect(screen.getByText('Full body A · Full body B')).toBeTruthy()
   await press(user, 'Gym Wed')
   expect(screen.getByText('Chest & shoulders · Legs & core · Back & grip')).toBeTruthy()
   expect(stored().plan!.days).toHaveLength(2)
@@ -124,19 +124,19 @@ test('the calendar names the workout in progress today', async () => {
   await press(user, 'Me'); await press(user, /Goals and style/)
   await press(user, 'Upper body'); await press(user, 'Climbing'); await press(user, 'Glutes'); await press(user, 'Save')
   await press(user, 'Calendar')
-  expect(screen.getByText('Gym: Chest, shoulders & arms')).toBeTruthy()
+  expect(screen.getByText('Gym: Full body A')).toBeTruthy()
 })
 
 test('a finished day keeps the name it had, also when the grip work was left out', async () => {
-  const user = await calendar({ sessions: [{ date: '2026-12-01', day: 'backLegs', entries: [{ id: 'squat', sets: 3, reps: 6, value: 40 }] }] })
+  const user = await calendar({ sessions: [{ date: '2026-12-01', day: 'fullB', entries: [{ id: 'squat', sets: 3, reps: 6, value: 40 }] }] })
   await press(user, 'Tuesday 1 December: Gym, done')
-  expect(screen.getByText('Gym: Back, legs & grip')).toBeTruthy()
+  expect(screen.getByText('Gym: Full body B')).toBeTruthy()
 })
 
 test('an upcoming gym day says what it trains, a day without gym does not', async () => {
   const user = await calendar()
   await press(user, /^Friday 4 December/)
-  expect(screen.getByText(/^Mostly: .*chest/)).toBeTruthy()
+  expect(screen.getByText(/^Mostly: .*glutes/)).toBeTruthy()
   await press(user, /^Saturday 5 December/)
   expect(screen.queryByText(/^Mostly/)).toBeNull()
 })

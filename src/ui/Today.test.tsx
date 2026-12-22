@@ -15,7 +15,7 @@ const thursday = (days: Partial<Record<'gym' | 'climbing' | 'dance' | 'sport', n
 test('a day without gym says so, shows the next workout, and it can still be done', async () => {
   const { user } = openApp(thursday({}))
   expect(screen.getByRole('heading', { name: 'No gym today' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: /^Next workout: Chest, shoulders & arms/ })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: /^Next workout: Full body A/ })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Finish workout' })).toBeNull()
   await press(user, 'Do it today anyway')
   expect(screen.getByRole('button', { name: 'Finish workout' })).toBeTruthy()
@@ -36,14 +36,14 @@ test('with no fixed gym days the workout shows every day', () => {
   openApp(thursday({ gym: [] }))
   expect(screen.getByRole('button', { name: 'Finish workout' })).toBeTruthy()
 })
-const weight = () => (screen.getByLabelText('Weight in kg') as HTMLInputElement).value
+const weight = () => (screen.getByLabelText('Set 1 · Weight in kg') as HTMLInputElement).value
 
 test('a row shows the numbers and opens the page; the round button only ticks', async () => {
   const { user } = openApp(climberData())
-  expect(screen.getByRole('button', { name: /^Bench press/ }).textContent).toContain('3 × 6 reps, 37.5 kg')
-  expect(screen.getByRole('button', { name: /^Hanging knee raise/ }).textContent).toContain('3 × 5 reps')
+  expect(screen.getByRole('button', { name: /^Bench press/ }).textContent).toContain('2 × 6 reps, 37.5 kg')
+  expect(screen.getByRole('button', { name: /^Hanging knee raise/ }).textContent).toContain('2 × 5 reps')
   await press(user, 'Mark Bench press as done')
-  expect(screen.getByRole('heading', { name: 'Chest, shoulders & arms' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Full body A' })).toBeTruthy()
   expect(screen.getByText('Day 1 of 2')).toBeTruthy()
   expect(stored().draft!.items[0]!.done).toBe(true)
   await press(user, /^Bench press/)
@@ -53,14 +53,15 @@ test('a row shows the numbers and opens the page; the round button only ticks', 
 test('+ raises the weight and the warm-up follows; typing accepts a comma and ignores junk', async () => {
   const { user } = openApp(climberData())
   await press(user, /^Bench press/)
-  const warmUp = () => within(screen.getByRole('list', { name: /Warm up/ })).getAllByRole('listitem').map(x => x.textContent)
-  expect(warmUp()).toEqual(['8 reps20 kg', '5 reps27.5 kg'])
-  await press(user, 'More')
+  const warmUp = () => within(screen.getByRole('table')).getAllByRole('row').filter(x => x.textContent?.includes('Warm-up')).map(x => within(x).getAllByRole('cell').map(y => y.textContent).slice(0, 2))
+  expect(warmUp()).toEqual([['20', '8'], ['27.5', '5']])
+  await user.click(screen.getByLabelText('Set 1 · Weight in kg'))
+  await press(user, 'Set 1 · More')
   expect(weight()).toBe('40')
-  expect(warmUp()).toEqual(['8 reps20 kg', '5 reps30 kg'])
+  expect(warmUp()).toEqual([['20', '8'], ['30', '5']])
   for (const [typed, result] of [['42,5', '42.5'], ['abc', '42.5'], ['0', '42.5']]) {
-    await user.clear(screen.getByLabelText('Weight in kg'))
-    await user.type(screen.getByLabelText('Weight in kg'), `${typed}{Enter}`)
+    await user.clear(screen.getByLabelText('Set 1 · Weight in kg'))
+    await user.type(screen.getByLabelText('Set 1 · Weight in kg'), `${typed}{Enter}`)
     expect(weight()).toBe(result)
   }
 })
@@ -68,11 +69,12 @@ test('+ raises the weight and the warm-up follows; typing accepts a comma and ig
 test('"Done, back to list" ticks, and closing the app keeps ticks, weight and feedback', async () => {
   const { user } = openApp(climberData())
   await press(user, /^Bench press/)
-  await press(user, 'More'); await press(user, 'Hard'); await press(user, 'Done, back to list')
+  await user.click(screen.getByLabelText('Set 1 · Weight in kg'))
+  await press(user, 'Set 1 · More'); await press(user, 'Hard'); await press(user, 'Done, back to list')
   expect(screen.getByRole('button', { name: 'Mark Bench press as done' }).getAttribute('aria-pressed')).toBe('true')
   cleanup()
   const again = openApp()
-  expect(screen.getByText(/1 of 6 done/)).toBeTruthy()
+  expect(screen.getByText(/1 of 7 done/)).toBeTruthy()
   await press(again.user, /^Bench press/)
   expect(weight()).toBe('40')
   expect(screen.getByRole('button', { name: 'Hard' }).getAttribute('aria-pressed')).toBe('true')
@@ -85,16 +87,16 @@ test('finish with nothing ticked says so; with a tick shows done, undo and the n
   expect(stored().sessions).toEqual([])
   await press(user, 'Mark Bench press as done'); await press(user, 'Finish workout')
   expect(screen.getByRole('heading', { name: 'Done for today' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Next workout: Back, legs & grip' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Next workout: Full body B' })).toBeTruthy()
   expect(stored().sessions).toHaveLength(1)
   await press(user, 'Undo')
   expect(stored().sessions).toEqual([])
-  expect(screen.getByText(/1 of 6 done/)).toBeTruthy()
+  expect(screen.getByText(/1 of 7 done/)).toBeTruthy()
 })
 
 test('the next day shows the next workout', () => {
-  openApp(climberData({ sessions: [{ date: addDays(D, -1), day: 'chestShouldersArms', entries: [{ id: 'bench-press', sets: 3, reps: 6, value: 40 }] }] }))
-  expect(screen.getByRole('heading', { name: 'Back, legs & grip' })).toBeTruthy()
+  openApp(climberData({ sessions: [{ date: addDays(D, -1), day: 'fullA', entries: [{ id: 'bench-press', sets: 3, reps: 6, value: 40 }] }] }))
+  expect(screen.getByRole('heading', { name: 'Full body B' })).toBeTruthy()
   expect(screen.getByText('Day 2 of 2')).toBeTruthy()
 })
 
@@ -107,17 +109,28 @@ test('no player loads before a tap, and the YouTube search is always there', asy
 
 test('swap: "Just today" leaves the plan, "From now on" changes it', async () => {
   const { user } = openApp(climberData())
-  await press(user, /^Bench press/); await press(user, 'Swap'); await press(user, /^Dumbbell bench press/)
+  await press(user, /^Bench press/); await press(user, /Swap exercise/); await press(user, /^Dumbbell bench press/)
   expect(screen.getByRole('heading', { name: 'Dumbbell bench press' })).toBeTruthy()
   expect(stored().plan!.days[0].items[0].id).toBe('bench-press')
-  await press(user, 'Swap'); await press(user, 'From now on'); await press(user, /^Incline push-up/)
+  await press(user, /Swap exercise/); await press(user, 'From now on'); await press(user, /^Incline push-up/)
   expect([stored().plan!.days[0].items[0].id, stored().swappedOut]).toEqual(['incline-push-up', ['bench-press']])
+})
+
+test('swap: three suggestions on other equipment first, or any exercise', async () => {
+  const { user } = openApp(climberData())
+  await press(user, /^Bench press/); await press(user, /Swap exercise/)
+  const picks = () => screen.getAllByRole('button').filter(b => b.querySelector('b') && !/Bench press/.test(b.textContent!))
+  expect(picks()).toHaveLength(3)
+  expect(picks()[0].textContent).not.toMatch(/^Bench press/)
+  await press(user, 'Pick any exercise'); await press(user, /^Plank/)
+  expect(screen.getByRole('heading', { name: 'Plank' })).toBeTruthy()
+  expect(stored().plan!.days[0].items[0].id).toBe('bench-press')
 })
 
 test('short on time, lighter day and the notices', async () => {
   const { user } = openApp(climberData({
     days: { [addDays(D, 1)]: ['climbing'] }, lastBackup: null,
-    sessions: [{ date: addDays(D, -40), day: 'chestShouldersArms', entries: [{ id: 'plank', sets: 2, reps: 0, value: 30 }] }],
+    sessions: [{ date: addDays(D, -40), day: 'fullA', entries: [{ id: 'plank', sets: 2, reps: 0, value: 30 }] }],
     notices: [{ kind: 'easier', from: 'pull-up', to: 'assisted-pull-up' }, { kind: 'offerHarder', from: 'incline-push-up', to: 'push-up' }],
   }))
   expect(screen.getByText(/Fewer pulling and grip sets/)).toBeTruthy()
@@ -131,19 +144,19 @@ test('short on time, lighter day and the notices', async () => {
 })
 
 test('extras rotate by themselves, say so once, and OK clears it', async () => {
-  vi.setSystemTime(new Date(2027, 0, 20, 12))
+  vi.setSystemTime(new Date(2027, 0, 29, 12))
   const { user } = openApp(climberData())
   expect(screen.queryByText(/Six weeks/)).toBeNull()
   expect(screen.getByText('New this month: Rear delt fly instead of Lateral raise.')).toBeTruthy()
-  expect(stored().plan!.extrasSince).toBe('2027-01-20')
-  expect([0, 3].map(i => stored().plan!.days[0].items[i].id)).toEqual(['bench-press', 'rear-delt-fly'])
+  expect(stored().plan!.extrasSince).toBe('2027-01-29')
+  expect([0, 4].map(i => stored().plan!.days[0].items[i].id)).toEqual(['bench-press', 'rear-delt-fly'])
   await press(user, 'OK')
   expect(screen.queryByText(/New this month/)).toBeNull()
   expect(stored().notices.filter(n => n.kind === 'rotated')).toEqual([])
 })
 
 test('the rotation notice reads in Ukrainian too', () => {
-  vi.setSystemTime(new Date(2027, 0, 20, 12))
+  vi.setSystemTime(new Date(2027, 0, 29, 12))
   openApp(climberData({ language: 'uk' }))
   expect(screen.getAllByText(/^Новинка цього місяця: .+ замість .+\.$/)).toBeTruthy()
 })
@@ -157,7 +170,7 @@ test('a workout left unfinished can be saved under its own day, then today goes 
   expect(screen.getByText(/begun on Thursday 3 December/)).toBeTruthy()
   await press(again.user, 'Save it for that day')
   expect(stored().sessions).toMatchObject([{ date: D, entries: [{ id: 'bench-press' }] }])
-  expect(screen.getByRole('heading', { name: 'Back, legs & grip' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Full body B' })).toBeTruthy()
   expect(screen.queryByText(/begun on/)).toBeNull()
 })
 
@@ -169,10 +182,10 @@ test('a workout left unfinished can be dropped, after asking', async () => {
   const again = openApp()
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   await press(again.user, 'Start again')
-  expect(screen.getByText(/1 of 6 done/)).toBeTruthy()
+  expect(screen.getByText(/1 of 7 done/)).toBeTruthy()
   confirm.mockReturnValue(true)
   await press(again.user, 'Start again')
-  expect(screen.getByText(/0 of 6 done/)).toBeTruthy()
+  expect(screen.getByText(/0 of 7 done/)).toBeTruthy()
   expect(stored().sessions).toEqual([])
 })
 
@@ -193,10 +206,10 @@ test('a weight still being typed is kept when the keyboard stays open', async ()
   for (const leave of ['Done, back to list', '‹ Back to list', 'Calendar']) {
     await press(user, /^Bench press/)
     const typed = { 'Done, back to list': '60', '‹ Back to list': '62.5', Calendar: '65' }[leave]!
-    await user.clear(screen.getByLabelText('Weight in kg'))
-    await user.type(screen.getByLabelText('Weight in kg'), typed)
+    await user.clear(screen.getByLabelText('Set 1 · Weight in kg'))
+    await user.type(screen.getByLabelText('Set 1 · Weight in kg'), typed)
     fireEvent.click(screen.getByRole('button', { name: leave })) // a click that does not move focus
-    expect(stored().draft!.items[0]!.value).toBe(+typed)
+    expect(stored().draft!.items[0]!.work![0].weight).toBe(+typed)
   }
 })
 
@@ -219,7 +232,7 @@ test('a chest day with a painful shoulder says it was adjusted', () => {
 
 test('the day says what it trains, also for the next workout', async () => {
   const { user } = openApp(climberData())
-  expect(screen.getByText(/^Mostly: .*chest/)).toBeTruthy()
+  expect(screen.getByText(/^Mostly: .*glutes/)).toBeTruthy()
   expect(screen.getByText(/^Also: /)).toBeTruthy()
   await press(user, 'Mark Bench press as done'); await press(user, 'Finish workout')
   expect(screen.getByText(/^Mostly: .*back/)).toBeTruthy()
@@ -244,7 +257,7 @@ test('Switch changes the plan', async () => {
 })
 
 test('a weigh-in reminder comes two weeks after the last measurement and OK puts it off', async () => {
-  const sessions = [{ date: addDays(D, -30), day: 'chestShouldersArms' as const, entries: [] }]
+  const sessions = [{ date: addDays(D, -30), day: 'fullA' as const, entries: [] }]
   const reminder = () => screen.queryByText(/Time to check your body weight/)
   openApp(climberData({ sessions, measurements: [{ date: addDays(D, -13), weightKg: 80 }] }))
   expect(reminder()).toBeNull()
@@ -252,4 +265,33 @@ test('a weigh-in reminder comes two weeks after the last measurement and OK puts
   const { user } = openApp(climberData({ sessions, measurements: [{ date: addDays(D, -14), weightKg: 80 }] }))
   await press(user, 'OK')
   expect([reminder(), stored().weighReminded]).toEqual([null, D])
+})
+
+test('warm-up, equipment step and individual sets survive reload and only checked work is logged', async () => {
+  const { user } = openApp(climberData())
+  await press(user, /^Bench press/)
+  const step = screen.getByLabelText('Weight step (kg)')
+  await user.selectOptions(step, '5')
+  expect(weight()).toBe('35')
+  await user.click(screen.getByLabelText('Set 1 · Weight in kg'))
+  await press(user, 'Set 1 · More')
+  expect(weight()).toBe('40')
+  await user.click(screen.getByLabelText('Warm-up 1'))
+  await press(user, /Add set/)
+  await press(user, 'Remove last set')
+  await user.type(screen.getByLabelText('Set 1 · Reps'), '8{Enter}')
+  await user.click(screen.getByLabelText('Set 1'))
+  cleanup()
+  const again = openApp()
+  await press(again.user, /^Bench press/)
+  expect((screen.getByLabelText('Warm-up 1') as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByLabelText('Set 1') as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByLabelText('Set 2') as HTMLInputElement).checked).toBe(false)
+  expect(stored().steps).toEqual({ 'bench-press': 5 })
+  await press(again.user, 'Save checked sets')
+  await press(again.user, 'Finish workout')
+  expect(stored().sessions[0].entries).toEqual([
+    { id: 'bench-press', value: 40, low: 6, reps: 8, sets: 1, amounts: [8], warmWeights: [20] },
+  ])
+  expect(stored().targets).toEqual({})
 })

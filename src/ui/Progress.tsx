@@ -2,25 +2,30 @@ import { useState } from 'react'
 import { byId } from '../core/catalogue'
 import { daysBetween } from '../core/dates'
 import { isHelp, parseWeight } from '../core/dose'
-import { seriesFor, WEIGH_EVERY, type Series } from '../core/progress'
+import { weeklySets, seriesFor, WEIGH_EVERY, type Series } from '../core/progress'
 import type { Data, Measurement } from '../core/types'
 import { updateProfile } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { GarminMonth } from './Garmin'
-import { Heading, useToday } from './common'
+import { Heading, useDose, useToday } from './common'
 import { Errors, NumberField } from './ProfileFields'
 
 export function Progress() {
   const { t, plural, num } = useT()
   const { data } = useData()
   const date = useToday()
+  const volume = weeklySets(data, date)
   const recent = data.sessions.filter(s => daysBetween(s.date, date) < 42).length
   return <main className="page" key="progress">
     <Heading>{t.tabs.progress}</Heading>
     <GarminMonth />
     {data.sessions.length === 0 ? <p className="tip">{t.progress.none}</p>
       : <div className="box rows"><p>{t.progress.lastWeeks}<b>{num(recent)} {plural('workouts', recent)}</b></p></div>}
+    {!!volume.length && <details className="box rows">
+      <summary>{t.exercise.weekly}</summary>
+      {volume.map(([muscle, sets]) => <p key={muscle}>{t.muscle[muscle]}<b>{num(sets)}</b></p>)}
+    </details>}
     {seriesFor(data).map(s => <Line key={`${s.id}@${s.reps}`} series={s} />)}
     <Measurements />
   </main>
@@ -28,6 +33,7 @@ export function Progress() {
 
 function Line({ series: { id, reps, unit, points, last: done } }: { series: Series }) {
   const { t, ex, num, plural } = useT()
+  const dose = useDose()
   const name = reps ? t.progress.withReps(ex(id).name, `${num(reps)} ${plural('reps', reps)}`) : ex(id).name
   const show = (v: number) => `${num(v)} ${unit === 'kg' ? t.kg : unit === 'reps' ? t.repsShort : t.secondsShort}`
   const [first, last] = [points[0], points[points.length - 1]]
@@ -38,7 +44,10 @@ function Line({ series: { id, reps, unit, points, last: done } }: { series: Seri
   return <div className="box">
     <h2>{name}</h2>
     <p>{points.length > 1 ? t.progress.fromTo(show(first.value), show(last.value)) : show(last.value)}</p>
-    {unit === 'kg' && <p className="muted">{num(done.sets)} × {num(done.reps)} {plural('reps', done.reps)}</p>}
+    {done.weights ? <p className="muted">{dose(id, done.sets, done.reps, last.value, done.amounts, done.weights)}</p>
+      : done.amounts && (done.amounts.some(n => n !== done.amounts![0]) || id === 'farmer-carry')
+      ? <p className="muted">{done.amounts.map(num).join(' / ')} {unit === 'seconds' || id === 'farmer-carry' ? t.secondsShort : t.repsShort}</p>
+      : unit === 'kg' && <p className="muted">{num(done.sets)} × {num(done.reps)} {plural('reps', done.reps)}</p>}
     {isHelp(byId[id]) && <p className="muted">{t.progress.help}</p>}
     <svg className="chart" viewBox="0 0 300 52" role="img" aria-label={t.progress.chart(name, show(first.value), show(last.value))}>
       {at.length > 1 && <polyline points={at.map(p => p.join()).join(' ')} />}

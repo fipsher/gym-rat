@@ -4,7 +4,7 @@ import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
-  acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, optionsFor, previewWorkout, rotateIfDue, setShort, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -24,7 +24,7 @@ export function Today() {
   const [message, setMessage] = useState('')
 
   // One place for what changes by itself between workouts; the reference check avoids a save loop.
-  const settle = (d: Data) => offerVariants(rotateIfDue(d, date), date)
+  const settle = (d: Data) => offerVariants(rotateIfDue(upgradeSplit(d, date), date), date)
   useEffect(() => { if (settle(data) !== data) update(settle) })
 
   const draft = draftOn(data, date)
@@ -36,11 +36,11 @@ export function Today() {
   const back = () => { setOpen(null); setSwapping(false) }
 
   if (item && swapping) return <main className="page" key={page}>
-    <Swap name={ex(item.ex.id).name} options={optionsFor(data, item.index, date)} onBack={() => setSwapping(false)}
+    <Swap name={ex(item.ex.id).name} {...swapChoices(data, item.index, date)} onBack={() => setSwapping(false)}
       onPick={(id, forGood) => { update(d => (forGood ? swapForGood : swapToday)(d, item.index, id, date)); setSwapping(false) }} />
   </main>
   if (item) return <main className="page" key={item.ex.id}>
-    <ExercisePage item={item} onEdit={patch => update(d => editItem(d, item.index, patch, date))} onSwap={() => setSwapping(true)} onBack={back} />
+    <ExercisePage item={item} onStep={step => update(d => equipmentStep(d, item.ex.id, step))} onEdit={patch => update(d => editItem(d, item.index, patch, date))} onSwap={() => setSwapping(true)} onBack={back} />
   </main>
 
   if (doneOn(data, date) && !draft && !again) {
@@ -122,7 +122,8 @@ function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): v
   return <div className={`exercise ${item.done ? 'done' : ''}`}>
     <button type="button" className="open" onClick={onOpen}>
       <Demo id={item.ex.id} still />
-      <span className="grow"><b>{name}</b><span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value)}</span></span>
+      <span className="grow"><b>{name}</b>
+        {!item.done && item.work.some(s => s.done) && <small> · {item.work.filter(s => s.done).length}/{item.sets}</small>}<span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value, item.work.map(s => s.amount), item.work.map(s => s.weight ?? item.value))}</span></span>
       <span className="arrow" aria-hidden>›</span>
     </button>
     <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>
@@ -141,11 +142,13 @@ export function DaySummary({ items }: { items: Item[] }) {
 }
 
 /** Read-only list of exercises, also used by the calendar. */
-export function Preview({ items }: { items: Pick<Item, 'ex' | 'sets' | 'reps' | 'value'>[] }) {
-  const { ex } = useT()
+export function Preview({ items }: { items: (Pick<Item, 'ex' | 'sets' | 'reps' | 'value'> & { amounts?: number[]; weights?: number[]; warmWeights?: number[] })[] }) {
+  const { ex, t, num } = useT()
   const dose = useDose()
   return <ul className="box rows plain">{items.map(i =>
-    <li key={i.ex.id}><span>{ex(i.ex.id).name}</span><b className="right">{dose(i.ex.id, i.sets, i.reps, i.value)}</b></li>)}</ul>
+    <li key={i.ex.id}><span>{ex(i.ex.id).name}</span><b className="right">{dose(i.ex.id, i.sets, i.reps, i.value, i.amounts, i.weights)}
+      {!!i.warmWeights?.length && <small className="muted"><br />{t.exercise.warm} · {i.warmWeights.map(num).join(' / ')} {t.kg}</small>}
+    </b></li>)}</ul>
 }
 
 /** Nothing to back up before the first workout; after that, once a month. */

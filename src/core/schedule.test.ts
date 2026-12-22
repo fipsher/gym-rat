@@ -8,7 +8,7 @@ import type { Data, DayName, Session, WeekDays } from './types'
 const T = '2026-12-03' // Thursday
 const week = (w: Partial<WeekDays>): WeekDays => ({ gym: [], climbing: [], dance: [], sport: [], ...w })
 const d: Data = { ...emptyData('en'), profile: strongClimber, plan: buildPlan(strongClimber, 2, [], T), weeks: [{ from: '2026-11-02', days: week({ gym: [1, 4], climbing: [5], sport: [6] }) }] }
-const FIRST = 'chestShouldersArms'
+const FIRST = 'fullA'
 const session = (date: string, day: DayName, ...ids: string[]): Session => ({ date, day, entries: ids.map(id => ({ id, sets: 3, reps: 6, value: 40 })) })
 const order = (data: Data, dates: string[], today = T) => dates.map(x => dayOn(data, x, today))
 const moved = (r: ReturnType<typeof moveGym>) => { if ('error' in r) throw new Error(r.error); return r.data }
@@ -106,7 +106,7 @@ test('after a rebuild the next day shares no main lift with the last workout', (
   const two: Data = { ...d, profile: shapeGlutes, plan: buildPlan(shapeGlutes, 2, [], T) } // legs & glutes, back & arms
   const after = (day: DayName, ...ids: string[]) => nextDay({ ...two, sessions: [session('2026-12-01', day, ...ids)] })
   expect(after('A', 'squat', 'hip-thrust')).toBe(1)
-  expect(after('B', 'lat-pulldown')).toBe(0)
+  expect(after('B', 'seated-row')).toBe(0)
   expect(after('A', 'squat', 'seated-row')).toBe(0)
-  expect(after('legsGlutes', 'seated-row')).toBe(1)
+  expect(after('fullA', 'seated-row')).toBe(1)
 })

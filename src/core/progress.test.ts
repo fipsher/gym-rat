@@ -25,10 +25,10 @@ test('three goods from 50 years', () => {
   expect(value('bench-press', 50, ['good', 'good'], { goodsNeeded: 3 })).toBe(50)
   expect(value('bench-press', 50, ['good', 'good', 'good'], { goodsNeeded: 3 })).toBe(52.5)
 })
-test('easy: one step, two in the first three sessions', () => {
+test('easy: one step even in the first three sessions', () => {
   expect(value('bench-press', 50, ['easy'])).toBe(52.5)
-  expect(value('bench-press', 50, ['easy'], { sessions: 0 })).toBe(55)
-  expect(value('bench-press', 50, ['easy'], { sessions: 2 })).toBe(55)
+  expect(value('bench-press', 50, ['easy'], { sessions: 0 })).toBe(52.5)
+  expect(value('bench-press', 50, ['easy'], { sessions: 2 })).toBe(52.5)
 })
 test('hard keeps, two in a row lower', () => {
   expect(value('bench-press', 50, ['hard'])).toBe(50)
@@ -89,7 +89,7 @@ test('from 50 years the weight step needs two goods at the top', () => {
 })
 test('easy steps the weight and keeps reps', () => {
   expect(step(7, 'easy', { sessions: 5 })).toMatchObject({ value: 52.5, reps: 7 })
-  expect(step(7, 'easy', { sessions: 1 })).toMatchObject({ value: 55, reps: 7 })
+  expect(step(7, 'easy', { sessions: 1 })).toMatchObject({ value: 52.5, reps: 7 })
 })
 test('hard keeps, two hard lower the weight and keep reps', () => {
   expect(step(7, 'hard')).toMatchObject({ value: 50, reps: 7, hard: 1 })

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import { addDays, today, weekday } from '../core/dates'
 import { pickRecording, poorRecovery, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
 import { doneOn } from '../core/schedule'
-import { attachRecording, draftOn, setEasier } from '../core/workout'
+import { anyDone, attachRecording, draftOn, setEasier } from '../core/workout'
 import { useT } from '../i18n'
 import { useGarmin, type GarminError } from '../garmin'
 import { useData } from '../store'
@@ -260,7 +260,7 @@ export function EasierOffer() {
   const { data, update } = useData()
   const date = useToday()
   const draft = draftOn(data, date)
-  if (doneOn(data, date) || Object.values(draft?.items ?? {}).some(i => i?.done)) return null
+  if (doneOn(data, date) || anyDone(draft)) return null
   const g = t.garmin
   if (draft?.easier) return <div className="tip">
     <p>{g.easierToday}</p>

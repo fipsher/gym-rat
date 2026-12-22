@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
 import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
-import { daysBetween } from './dates'
-import type { Data, Exercise, Feedback, Target } from './types'
+import { daysBetween, weekday } from './dates'
+import type { Data, Exercise, Feedback, Muscle, Target } from './types'
 
 export const WEIGH_EVERY = 14
 
@@ -68,31 +68,42 @@ export function applyResult(
   if (range && feedback === 'good' && good < ctx.goodsNeeded - 1) return { target: next(base, { good, hard: 0 }) }
 
   if (feedback === 'easy' || good >= ctx.goodsNeeded - (range ? 1 : 0)) {
-    let value = harder(ex, base)
-    if (feedback === 'easy' && prev.sessions < 3) value = harder(ex, value)
+    const value = harder(ex, base)
     const atTop = isHelp(ex) ? value === 0 : value === base
     return { target: next(value, undefined, feedback === 'good' ? range?.low : reps), ...(atTop && harderOf[ex.id] ? { event: 'offerHarder' } : {}) }
   }
-  if (hard >= 2) {
+  if (feedback === 'failed' || hard >= 2) {
     const value = lighter(ex, base)
     return { target: next(value), ...(value === base && easierOf[ex.id] ? { event: 'easier' } : {}) }
   }
   return { target: next(base, { good, hard }) }
 }
 
-export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[]; last: { sets: number; reps: number } }
+// Each completed working set counts once for each primary muscle.
+export function weeklySets(d: Data, today: string) {
+  const totals = new Map<Muscle, number>()
+  for (const session of d.sessions) {
+    const age = daysBetween(session.date, today)
+    if (age < 0 || age > weekday(today)) continue
+    for (const entry of session.entries) for (const muscle of byId[entry.id].primary)
+      totals.set(muscle, (totals.get(muscle) ?? 0) + entry.sets)
+  }
+  return [...totals].sort((a, b) => b[1] - a[1])
+}
+
+export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[]; last: { sets: number; reps: number; amounts?: number[]; weights?: number[] } }
 
 /** One line per exercise and rep count, most recently done first. */
 export function seriesFor(d: Data): Series[] {
   const lines = new Map<string, Series>()
-  for (const s of d.sessions) for (const { id, sets, reps, value, low } of s.entries) {
+  for (const s of d.sessions) for (const { id, sets, reps, value, low, amounts, weights } of s.entries) {
     const bottom = low ?? reps
     const key = `${id}@${bottom}`
     const line = lines.get(key)
-    if (line) { line.points.push({ date: s.date, value }); line.last = { sets, reps } }
+    if (line) { line.points.push({ date: s.date, value }); line.last = { sets, reps, amounts, weights } }
     else {
       const { kind } = byId[id]
-      lines.set(key, { id, reps: bottom, unit: kind === 'W' ? 'reps' : kind === 'H' ? 'seconds' : 'kg', points: [{ date: s.date, value }], last: { sets, reps } })
+      lines.set(key, { id, reps: bottom, unit: kind === 'W' ? 'reps' : kind === 'H' ? 'seconds' : 'kg', points: [{ date: s.date, value }], last: { sets, reps, amounts, weights } })
     }
   }
   const last = (s: Series) => s.points.at(-1)!.date

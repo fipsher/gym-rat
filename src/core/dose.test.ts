@@ -31,7 +31,7 @@ test.each([['strongClimber', strongClimber], ['shapeGlutes', shapeGlutes]])('at 
 
 test('reps', () => {
   const reps = (p: Profile) => [repsFor(p, true, byId['bench-press']), repsFor(p, false, byId['lateral-raise']), repsFor(p, false, byId['pallof-press'])]
-  expect(reps(strongClimber)).toEqual([6, 10, 10])
+  expect(reps(strongClimber)).toEqual([6, 12, 10])
   expect(reps(shapeGlutes)).toEqual([10, 12, 12])
   for (const id of ['push-up', 'plank', 'farmer-carry']) expect(repsFor(strongClimber, false, byId[id])).toBe(0)
 })

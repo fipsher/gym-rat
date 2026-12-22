@@ -1,18 +1,19 @@
-import { byId } from './catalogue'
+import { byId, exercises } from './catalogue'
 import { ageOn, daysBetween } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
-import { firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
+import { CARRY_SECONDS, isLoaded, isHelp, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
-import { extrasDue, isEligible } from './select'
-import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WeekDays } from './types'
+import { extrasDue, hurts, isEligible } from './select'
+import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WorkSet, WeekDays } from './types'
 
 export interface Item {
   /** In the day's list of places. */ index: number
   ex: Exercise; sets: number
   /** Reps for today, inside low..high; low is the key's rep count. */ reps: number; low: number; high: number
   planned: number; value: number; changed: boolean; done: boolean; feedback?: Feedback
+  work: WorkSet[]; warmWeights: number[]; prescribed: number
   warmUp: { reps: number; weight: number }[]
   /** Fewer than 3 sessions on this target, or restarted after a long break. */
   learning: boolean
@@ -40,7 +41,8 @@ function newDraft(d: Data, day: number, date: string): Draft {
   return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
 }
 
-const anyDone = (draft: Draft) => Object.values(draft.items).some(i => i?.done)
+const started = (i?: DraftItem) => !!(i?.done || i?.warmWeights?.length || i?.work?.some(s => s.done))
+export const anyDone = (draft?: Draft | null) => Object.values(draft?.items ?? {}).some(started)
 
 /** The workout in progress. One begun on another day counts only if something in it is ticked. */
 export const draftOn = (d: Data, date: string): Draft | null =>
@@ -58,28 +60,43 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
   const items: Item[] = []
   const shown = shownItems(draft)
   let before = 0
+  // Count visits since the last long pause, including when returning to an existing installation.
+  const ramp = p.experience === 0 ? 4 : 2
+  const recent = d.sessions.slice(-ramp)
+  const starting = (day === 'fullA' || day === 'fullB') && (recent.length < ramp ||
+    recent.some((s, i) => daysBetween(s.date, recent[i + 1]?.date ?? breakDate) >= 28))
+  const legacy = day === 'A' || day === 'B' || day === 'chestShouldersArms' || day === 'backLegs' || day === 'legsGlutes'
   for (const [index, place] of shown.entries()) {
     const edit = draft.items[index]
-    if (!place.id || (++before > 4 && draft.short && !edit?.done)) continue
-    const ex = byId[place.id]
-    const low = repsFor(p, place.main, ex)
-    const range = repRange(p, place.main, ex)
+    if (!place.id || (++before > 4 && draft.short && !started(edit))) continue
+    const step = d.steps?.[place.id]
+    const ex = step ? { ...byId[place.id], step } : byId[place.id]
+    const low = repsFor(p, place.main, ex, legacy)
+    const range = repRange(p, place.main, ex, legacy)
     const rest = afterBreak(ex, firstValue(p, ex, low, d.targets, date), daysOff(d, ex, low, breakDate))
     const reps = range && !rest.restart ? Math.min(range.high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low
-    const value = edit?.value ?? rest.value
+    const floor = roundDown(ex, rest.value)
+    const planned = !step ? rest.value : isHelp(ex) && floor < rest.value ? stepUp(ex, floor) : floor
+    const value = edit?.value ?? planned
     // Easier does not stack with the lighter day: one set off at most.
     const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
+    const normal = setsFor(p, place, ex)
+    const prescribed = Math.max(1, (starting || rest.restart ? Math.min(2, normal) : normal) - cut)
+    const work: WorkSet[] = edit?.work ?? Array.from({ length: prescribed }, () => ({
+      amount: Math.max(1, Math.round(reps || (isLoaded(ex) ? CARRY_SECONDS : value))), done: edit?.done ?? false,
+    }))
     items.push({
-      index, ex, reps, low, high: range?.high ?? low, value, planned: rest.value, changed: value !== rest.value,
-      sets: Math.max(1, setsFor(p, place, ex) - cut),
-      done: edit?.done ?? false, feedback: edit?.feedback, warmUp: warmUp(ex, place.main, value),
+      index, ex, reps, low, high: range?.high ?? low, value, planned, changed: value !== planned,
+      sets: work.length, prescribed, work, warmWeights: edit?.warmWeights ?? [],
+      done: edit?.done ?? false, feedback: edit?.feedback, warmUp: edit?.warmPlan ?? warmUp(ex, place.main, work[0].weight ?? value),
       learning: rest.restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3,
     })
   }
   return {
     day, items,
     missing: workout.filter(i => !i.id).map(i => i.place),
-    adjusted: p.pain.length > 0 && workout.some(i => i.filled),
+    adjusted: p.pain.length > 0 && (workout.some(i => i.filled || hurts(p, byId[candidates[i.place][0]]))
+      || ((day === 'fullA' || day === 'fullB') && p.pain.includes('knee'))),
     grip: gripDay(p, shown),
     lighter: lighter.filter(t => items.some(i => i.ex.tags.includes(t))),
   }
@@ -106,7 +123,21 @@ export function dayMuscles(items: Pick<Item, 'ex' | 'sets'>[]): { mostly: Muscle
 const edit = (d: Data, date: string, fn: (draft: Draft) => Draft): Data => ({ ...d, undo: null, draft: fn(current(d, date)) })
 
 export const editItem = (d: Data, index: number, patch: Partial<DraftItem>, date: string): Data =>
-  edit(d, date, draft => ({ ...draft, items: { ...draft.items, [index]: { done: false, ...draft.items[index], ...patch } } }))
+  edit(d, date, draft => {
+    const item = { done: false, ...draft.items[index], ...patch }
+    if (item.work) {
+      if (patch.done !== undefined) item.work = item.work.map(s => ({ ...s, done: item.done }))
+      item.done = item.work.every(s => s.done)
+    }
+    return { ...draft, items: { ...draft.items, [index]: item } }
+  })
+
+export function equipmentStep(d: Data, id: string, step: number | undefined): Data {
+  const steps = { ...d.steps }
+  if (step) steps[id] = step
+  else delete steps[id]
+  return { ...d, steps }
+}
 
 export const setShort = (d: Data, short: boolean, date: string): Data => edit(d, date, draft => ({ ...draft, short }))
 
@@ -132,6 +163,20 @@ export function optionsFor(d: Data, index: number, date: string): string[] {
   return wanted.some(id => own.includes(id)) ? wanted : [...find([]).filter(id => own.includes(id)), ...wanted]
 }
 
+/** Three picks, other equipment first (the machine may be broken), and every exercise that does not hurt. */
+export function swapChoices(d: Data, index: number, date: string): { suggested: string[]; all: string[] } {
+  const draft = current(d, date)
+  const shown = shownItems(draft)
+  const now = byId[shown[index].id!]
+  const taken = shown.map(x => x.id)
+  const free = (id: string) => !taken.includes(id) && !hurts(d.profile!, byId[id])
+  const works = (part: 'primary' | 'secondary') => exercises.filter(e => e[part].some(m => now?.primary.includes(m))).map(e => e.id)
+  const ranked = [...new Set([...optionsFor(d, index, date), ...works('primary')])].filter(free)
+    .sort((a, b) => Number(byId[a].kind === now?.kind) - Number(byId[b].kind === now?.kind))
+  const more = works('secondary').filter(id => free(id) && !ranked.includes(id))
+  return { suggested: [...ranked, ...more].slice(0, 3), all: exercises.map(e => e.id).filter(free) }
+}
+
 export const swapToday = (d: Data, index: number, id: string, date: string): Data =>
   edit(d, date, draft => ({
     ...draft, items: { ...draft.items, [index]: { done: false, ...(id === draft.workout[index].id ? {} : { swap: id }) } },
@@ -145,7 +190,7 @@ export function swapForGood(d: Data, index: number, id: string, date: string): D
   const { place, id: old } = workout[index]
   return {
     ...edit(d, date, draft => ({ ...draft, workout: put(draft.workout, index, id), items: { ...draft.items, [index]: { done: false } } })),
-    plan: { ...d.plan!, days: d.plan!.days.map(x => (x.theme === day && x.items[index]?.place === place ? { ...x, items: put(x.items, index, id) } : x)) },
+    plan: { ...d.plan!, days: d.plan!.days.map(x => (x.theme === day && x.items[index]?.place === place && x.items[index].id === old ? { ...x, items: put(x.items, index, id) } : x)) },
     swappedOut: [...d.swappedOut.filter(x => x !== id && x !== old), ...(old && old !== id ? [old] : [])],
   }
 }
@@ -163,7 +208,20 @@ const has = (day: TrainingDay, id: string) => day.items.some(i => i.id === id)
 
 export function finish(d: Data, date: string): { data: Data } | { error: 'nothingTicked' } {
   const { day, items } = todaysWorkout(d, date)
-  const ticked = items.filter(i => i.done)
+  const ticked = items.flatMap(i => {
+    const completed = i.work.filter(s => s.done)
+    const amounts = completed.map(s => s.amount)
+    if (!amounts.length) return []
+    const minimum = Math.min(...amounts)
+    const reps = i.reps ? minimum : 0
+    const loads = completed.map(s => s.weight ?? i.value)
+    const weights = isLoaded(i.ex) && loads.some(w => w !== loads[0]) ? loads : undefined
+    // A mixed session is logged in full. Don't prescribe a heavier load based on one top set.
+    const value = !isLoaded(i.ex) ? minimum : isHelp(i.ex) ? Math.max(...loads) : Math.min(...loads)
+    const incomplete = !!weights || amounts.length < i.prescribed || !i.done
+      || minimum < (i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value))
+    return [{ ...i, sets: amounts.length, amounts, weights, reps, value, incomplete, changed: value !== i.planned }]
+  })
   if (!ticked.length) return { error: 'nothingTicked' }
 
   const p = d.profile!
@@ -171,6 +229,8 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const notices: Notice[] = []
   let plan = d.plan!
   for (const i of ticked) {
+    // Keep the previous target if a set was missed, stopped for pain or cut short.
+    if (i.feedback === 'pain' || (i.incomplete && i.feedback !== 'failed' && i.feedback !== 'hard')) continue
     const key = targetKey(i.ex, i.low)
     const old = targets[key]
     const eased = !old || old.value !== i.planned
@@ -202,8 +262,8 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
       notices: [...d.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
-        entries: ticked.map(({ ex, sets, reps, low, high, value, feedback }) =>
-          ({ id: ex.id, sets, reps, value, ...(high > low && { low }), ...(feedback && { feedback }) })),
+        entries: ticked.map(({ ex, sets, reps, low, high, value, feedback, amounts, weights, warmWeights }) =>
+          ({ id: ex.id, sets, reps, value, amounts, ...(weights && { weights }), ...(warmWeights.length && { warmWeights }), ...((high > low || reps !== low) && { low }), ...(feedback && { feedback }) })),
       }],
     },
   }
@@ -221,6 +281,12 @@ const rebuild = (d: Data, date: string): Data => ({
   ...d, plan: buildPlan(d.profile!, gymDayCount(d.weeks), d.swappedOut, date), notices: [], undo: null,
   draft: d.draft && anyDone(d.draft) ? d.draft : null, // nothing ticked: the change counts at once
 })
+
+// Existing installations may still have the original two-day split. Never replace a live draft.
+export function upgradeSplit(d: Data, date: string): Data {
+  return d.plan?.days.length === 2 && d.plan.days[0].theme !== 'fullA' && !draftOn(d, date)
+    ? { ...rebuild(d, date), undo: d.undo } : d
+}
 
 export function updateProfile(d: Data, p: Profile, date: string): Data {
   const parts = ({ focus, style, experience, pain }: Profile) => JSON.stringify([focus, style, experience, [...pain].sort()])
@@ -242,9 +308,9 @@ export const acceptHarder = (d: Data, n: Notice): Data => ({
   plan: replaceInPlan(d.plan!, n.from, x => (has(x, n.to) ? undefined : n.to)),
 })
 
-/** Every four weeks the extras move on by themselves, between workouts; the Today page says what changed. */
+/** Every eight weeks the extras move on by themselves, between workouts; the Today page says what changed. */
 export function rotateIfDue(d: Data, date: string): Data {
-  if (!d.plan || !extrasDue(d.plan, date) || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
+  if (!d.plan || !extrasDue(d.plan, date) || anyDone(draftOn(d, date))) return d
   // refreshExtras restarts extrasSince, which mainSince falls back on, so pin it first.
   const plan = { ...refreshExtras(d.profile!, d.plan, d.swappedOut, date), mainSince: d.plan.mainSince ?? d.plan.extrasSince }
   const rotated = plan.days.flatMap((day, n) => day.items.flatMap((item, i) => {
@@ -265,7 +331,7 @@ export const acceptVariant = (d: Data, n: Notice): Data => ({
 /** Every eight weeks, between workouts, each training day may get one main lift offered a variant. */
 export function offerVariants(d: Data, date: string): Data {
   const { plan } = d
-  if (!plan || daysBetween(plan.mainSince ?? plan.extrasSince, date) < 56 || Object.values(draftOn(d, date)?.items ?? {}).some(i => i?.done)) return d
+  if (!plan || daysBetween(plan.mainSince ?? plan.extrasSince, date) < 56 || anyDone(draftOn(d, date))) return d
   const offers = plan.days.flatMap(day => {
     const lift = day.items.find(i => i.main && i.id && variantOf[i.id] && isEligible(d.profile!, variantOf[i.id], date)
       && !d.swappedOut.includes(variantOf[i.id]) && !plan.days.some(x => has(x, variantOf[i.id!])))

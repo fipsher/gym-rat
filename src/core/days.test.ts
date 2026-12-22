@@ -11,25 +11,25 @@ const withFocus = (...focus: Focus[]): Profile => ({ ...shapeGlutes, focus })
 
 test('sample 1, two days', () => {
   const { days, extrasSince } = buildPlan(strongClimber, 2, [], D)
-  expect(days.map(d => d.theme)).toEqual(['chestShouldersArms', 'backLegs'])
-  expect(ids(days[0])).toEqual(['bench-press', 'seated-dumbbell-press', 'incline-dumbbell-press', 'lateral-raise', 'tricep-pushdown', 'hanging-knee-raise'])
-  expect(ids(days[1])).toEqual(['squat', 'assisted-pull-up', 'seated-row', 'romanian-deadlift', 'bicep-curl', 'dead-hang'])
+  expect(days.map(d => d.theme)).toEqual(['fullA', 'fullB'])
+  expect(ids(days[0])).toEqual(['bench-press', 'squat', 'assisted-pull-up', 'romanian-deadlift', 'lateral-raise', 'tricep-pushdown', 'hanging-knee-raise'])
+  expect(ids(days[1])).toEqual(['seated-row', 'incline-dumbbell-press', 'leg-press', 'seated-dumbbell-press', 'lying-leg-curl', 'bicep-curl', 'dead-hang'])
   expect(days.map(d => d.items.filter(i => i.main).length)).toEqual([3, 3])
   expect(extrasSince).toBe(D)
 })
 
 test('sample 2, two days', () => {
   const { days } = buildPlan(shapeGlutes, 2, [], D)
-  expect(days.map(d => d.theme)).toEqual(['legsGlutes', 'backArms'])
-  expect(ids(days[0])).toEqual(['squat', 'hip-thrust', 'romanian-deadlift', 'split-squat', 'cable-kickback'])
-  expect(ids(days[1])).toEqual(['lat-pulldown', 'seated-row', 'seated-dumbbell-press', 'bicep-curl', 'tricep-pushdown', 'plank'])
+  expect(days.map(d => d.theme)).toEqual(['fullA', 'fullB'])
+  expect(ids(days[0])).toEqual(['squat', 'hip-thrust', 'lat-pulldown', 'dumbbell-bench-press', 'cable-kickback', 'tricep-pushdown', 'plank'])
+  expect(ids(days[1])).toEqual(['romanian-deadlift', 'split-squat', 'seated-row', 'incline-dumbbell-press', 'lying-leg-curl', 'bicep-curl', 'side-plank'])
 })
 
 test('themes per kind and day count', () => {
   const themes = (p: Profile) => [1, 2, 3, 4].map(n => buildPlan(p, n, [], D).days.map(d => d.theme).join(' '))
-  expect(themes(withFocus('glutes'))).toEqual(['fullBody', 'legsGlutes backArms', 'legsCore backArms glutes', 'legsCore back glutes shouldersArms'])
-  expect(themes(withFocus('upper'))).toEqual(['fullBody', 'chestShouldersArms backLegs', 'chestShoulders legsCore backUpper', 'chest backUpper legsCore shouldersArms'])
-  expect(themes(withFocus('allRound'))).toEqual(['fullBody', 'legsCore upperBody', 'legsCore chestShoulders back', 'legsCore chest back shouldersArms'])
+  expect(themes(withFocus('glutes'))).toEqual(['fullBody', 'fullA fullB', 'legsCore backArms glutes', 'legsCore back glutes shouldersArms'])
+  expect(themes(withFocus('upper'))).toEqual(['fullBody', 'fullA fullB', 'chestShoulders legsCore backUpper', 'chest backUpper legsCore shouldersArms'])
+  expect(themes(withFocus('allRound'))).toEqual(['fullBody', 'fullA fullB', 'legsCore chestShoulders back', 'legsCore chest back shouldersArms'])
 })
 
 test('kinds', () => {
@@ -47,10 +47,10 @@ test('gym days', () => {
 test('climbing puts grip work in the other plans too', () => {
   const last = (p: Profile) => buildPlan(p, 2, [], D).days[1].items.at(-1)
   expect(last(withFocus('glutes', 'climbing'))).toMatchObject({ place: 'grip', id: 'dead-hang' })
-  expect(last(withFocus('glutes'))).toMatchObject({ place: 'core', id: 'plank' })
+  expect(last(withFocus('glutes'))).toMatchObject({ place: 'core', id: 'side-plank' })
   const places = (p: Profile, n: number, day: number) => buildPlan(p, n, [], D).days[day].items.map(i => i.place)
   expect(places(withFocus('legs', 'climbing'), 2, 1)).toContain('grip')
-  expect(places(withFocus('upper'), 2, 1)).toEqual(['squat', 'pulldown', 'row', 'hinge', 'biceps', 'rear'])
+  expect(places(withFocus('upper'), 2, 1)).toEqual(['row', 'incline', 'legPress', 'shoulders', 'legCurl', 'biceps', 'rear'])
   expect(places(withFocus('upper'), 3, 2)).toEqual(['pulldown', 'row', 'rear', 'biceps', 'rear', 'side'])
 })
 
@@ -85,7 +85,7 @@ test('all six painful areas never throw and never pick a painful exercise', () =
 })
 
 test('a painful shoulder fills a chest day and marks it', () => {
-  const { days } = buildPlan({ ...strongClimber, pain: ['shoulder'] }, 2, [], D)
+  const { days } = buildPlan({ ...strongClimber, pain: ['shoulder', 'wrist'] }, 2, [], D)
   expect(days[0].items.filter(i => i.filled).length).toBeGreaterThan(0)
   expect(buildPlan(strongClimber, 2, [], D).days.flatMap(d => d.items).some(i => i.filled)).toBe(false)
 })
@@ -115,8 +115,8 @@ test('refresh keeps main lifts and moves extras to the next candidate', () => {
   const plan = buildPlan(shapeGlutes, 2, [], '2026-10-01')
   const next = refreshExtras(shapeGlutes, plan, [], D)
   expect(next.extrasSince).toBe(D)
-  expect(ids(next.days[0])).toEqual(['squat', 'hip-thrust', 'romanian-deadlift', 'step-up', 'hip-abduction-machine'])
-  expect(ids(next.days[1])).toEqual(['lat-pulldown', 'seated-row', 'seated-dumbbell-press', 'hammer-curl', 'overhead-tricep-extension', 'side-plank'])
+  expect(ids(next.days[0])).toEqual(['squat', 'hip-thrust', 'lat-pulldown', 'machine-chest-press', 'hip-abduction-machine', 'overhead-tricep-extension', 'side-plank'])
+  expect(ids(next.days[1])).toEqual(['romanian-deadlift', 'split-squat', 'seated-row', 'push-up', 'seated-leg-curl', 'hammer-curl', 'dead-bug'])
   const legs = withFocus('legs')
   expect(ids(refreshExtras(legs, buildPlan(legs, 2, [], D), [], D).days[0])).toContain('standing-calf-raise')
 })
@@ -137,14 +137,14 @@ test('a day prefers exercises the other days do not use', () => {
 
 test('refresh prefers exercises the other days do not use', () => {
   const plan = buildPlan(shapeGlutes, 2, [], D)
-  // Day 2's plank would move on to the side plank, but day 1 is doing it.
-  plan.days[0].items[3] = { place: 'core', main: true, id: 'side-plank' }
-  expect(refreshExtras(shapeGlutes, plan, [], D).days[1].items.at(-1)?.id).toBe('dead-bug')
+  // Day 2 skips the dead bug already in day 1.
+  plan.days[0].items[3] = { place: 'core', main: true, id: 'dead-bug' }
+  expect(refreshExtras(shapeGlutes, plan, [], D).days[1].items.at(-1)?.id).toBe('pallof-press')
 })
 
 test('a swapped-out exercise gives way to the fill list', () => {
   const calves = buildPlan(withFocus('legs'), 2, ['standing-calf-raise'], D).days[0].items.find(i => i.place === 'calves')
-  expect(calves).toEqual({ place: 'calves', main: false, id: 'cable-kickback', filled: true })
+  expect(calves).toEqual({ place: 'calves', main: false, sets: 2, id: 'seated-row', filled: true })
 })
 
 test('grip work', () => expect([hasGrip(['squat', 'dead-hang']), hasGrip(['scapular-pull-up']), hasGrip(['squat', null])]).toEqual([true, true, false]))

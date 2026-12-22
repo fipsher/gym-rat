@@ -11,6 +11,7 @@ export type Muscle =
 
 export interface Exercise {
   id: string
+  step?: number
   kind: Kind
   level: 1 | 2 | 3
   /** Fraction of body weight for a first weight: female, male. */
@@ -43,18 +44,18 @@ export type Place =
   | 'squat' | 'hip' | 'hinge' | 'oneLeg' | 'glute' | 'legPress' | 'legCurl' | 'calves' | 'chest' | 'incline' | 'chestMore' | 'shoulders' | 'side' | 'rear'
   | 'pulldown' | 'pullUp' | 'row' | 'rowMore' | 'biceps' | 'hammer' | 'triceps' | 'tricepsMore' | 'grip' | 'gripMore' | 'core' | 'hangingCore'
 export type Theme =
-  | 'fullBody' | 'legsGlutes' | 'legsCore' | 'glutes' | 'backArms' | 'backLegs' | 'back' | 'backUpper'
+  | 'fullA' | 'fullB' | 'fullBody' | 'legsGlutes' | 'legsCore' | 'glutes' | 'backArms' | 'backLegs' | 'back' | 'backUpper'
   | 'chest' | 'chestShoulders' | 'chestShouldersArms' | 'shouldersArms' | 'upperBody'
 /** A and B are the two workouts of version 1. */
 export type DayName = Theme | 'A' | 'B'
 /**
  * filled: from the fill list, because nothing in the place's own list was suitable.
- * sets: fixed count of a workout begun in version 1.
+ * sets: explicit prescription or the count of a workout begun in version 1.
  */
 export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number }
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
-export type Feedback = 'easy' | 'good' | 'hard'
+export type Feedback = 'easy' | 'good' | 'hard' | 'failed' | 'pain'
 /** reps: current reps inside the range of a loaded exercise; missing means the bottom. */
 export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
@@ -62,10 +63,15 @@ export type WeekDays = Record<Activity, number[]> // 0 = Monday
 export interface Week { from: string; days: WeekDays }
 
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
-export interface Entry { id: string; sets: number; reps: number; value: number; feedback?: Feedback
+export interface WorkSet { amount: number; weight?: number; done: boolean }
+export interface WarmSet { reps: number; weight: number }
+export interface Entry {
+  /** Parallel working-set logs. Uniform loads use value alone. */
+  amounts?: number[]; weights?: number[]; warmWeights?: number[]
+  id: string; sets: number; reps: number; value: number; feedback?: Feedback
   /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
 export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
-export interface DraftItem { done: boolean; value?: number; feedback?: Feedback; swap?: string }
+export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string
@@ -95,6 +101,7 @@ export interface Data {
   weighEvery?: number
   /** When the weigh-in reminder was last dismissed. */
   weighReminded?: string
+  steps?: Record<string, number>
   timerMuted?: boolean
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]

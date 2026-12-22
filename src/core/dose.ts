@@ -1,7 +1,7 @@
 import { rawFirstWeight } from './select'
 import type { Exercise, PlanItem, Profile, Tag, Target } from './types'
 
-/** farmer-carry is always this long; only its weight progresses. */
+/** Default farmer-carry duration. Only its weight progresses. */
 export const CARRY_SECONDS = 30
 
 export const isLoaded = (ex: Exercise) => ex.kind === 'B' || ex.kind === 'D' || ex.kind === 'M'
@@ -11,17 +11,24 @@ export const isHelp = (ex: Exercise) => ex.id === 'assisted-pull-up'
 export const setsFor = (p: Profile, item: PlanItem, ex: Exercise): number =>
   item.sets ?? (item.main || ex.tags.some(t => (p.focus as Tag[]).includes(t)) ? 3 : 2)
 
-export function repsFor(p: Profile, main: boolean, ex: Exercise): number {
+export function repsFor(p: Profile, main: boolean, ex: Exercise, legacy = false): number {
   if (!isLoaded(ex) || ex.id === 'farmer-carry') return 0
+  if (legacy) return main ? (p.style === 'stronger' ? 6 : 10) : (p.style === 'stronger' ? 10 : 12)
+  if (['lateral-raise', 'rear-delt-fly', 'cable-kickback', 'hip-abduction-machine', 'face-pull'].includes(ex.id)) return 12
+  if (['leg-press', 'lying-leg-curl', 'seated-leg-curl', 'hammer-curl', 'bicep-curl', 'tricep-pushdown', 'overhead-tricep-extension'].includes(ex.id)) return 10
+  if (['romanian-deadlift', 'dumbbell-romanian-deadlift', 'hip-thrust', 'incline-dumbbell-press', 'split-squat', 'bulgarian-split-squat', 'lat-pulldown', 'seated-row', 'seated-dumbbell-press'].includes(ex.id)) return p.style === 'stronger' ? 8 : 10
   if (main) return p.style === 'stronger' ? 6 : 10
   return p.style === 'stronger' ? 10 : 12
 }
 
 /** Double progression: reps climb inside this range before the weight does. Its bottom is repsFor. */
-export function repRange(p: Profile, main: boolean, ex: Exercise): { low: number; high: number } | null {
+export function repRange(p: Profile, main: boolean, ex: Exercise, legacy = false): { low: number; high: number } | null {
   if (!isLoaded(ex) || ex.id === 'farmer-carry' || isHelp(ex)) return null
-  const low = repsFor(p, main, ex)
-  return { low, high: low + (low === 12 ? 3 : 2) }
+  const low = repsFor(p, main, ex, legacy)
+  if (legacy) return { low, high: low + (low === 12 ? 3 : 2) }
+  const high = low === 12 ? (ex.id === 'hip-abduction-machine' ? 25 : 20)
+    : low === 10 ? (main && ex.id !== 'leg-press' ? 12 : 15) : low === 8 ? 12 : 8
+  return { low, high }
 }
 
 export const targetKey = (ex: Exercise, reps: number) => (isLoaded(ex) ? `${ex.id}@${reps}` : ex.id)
@@ -29,17 +36,17 @@ export const targetKey = (ex: Exercise, reps: number) => (isLoaded(ex) ? `${ex.i
 // Steps. A weight sits on a grid: 2.5 kg, or for dumbbells 1 kg up to 10 and then 2 kg.
 const EPS = 1e-9
 const size = (ex: Exercise, v: number) =>
-  ex.kind === 'W' ? 1 : ex.kind === 'H' ? 5 : ex.kind === 'D' ? (v > 10 + EPS ? 2 : 1) : 2.5
+  ex.step ?? (ex.kind === 'W' ? 1 : ex.kind === 'H' ? 5 : ex.kind === 'D' ? (v > 10 + EPS ? 2 : 1) : 2.5)
 const lowest = (ex: Exercise) => (ex.kind === 'B' ? 20 : isHelp(ex) ? 0 : size(ex, 0))
 const floor = (ex: Exercise, v: number) => {
   const s = size(ex, v)
-  return Math.floor(v / s + EPS) * s
+  return +((Math.floor(v / s + EPS) * s).toFixed(2))
 }
 
 export const roundDown = (ex: Exercise, v: number) => Math.max(lowest(ex), floor(ex, v))
 export const stepUp = (ex: Exercise, v: number) => {
   const f = floor(ex, v)
-  return Math.max(lowest(ex), f + size(ex, f + EPS * 10))
+  return Math.max(lowest(ex), +(f + size(ex, f + EPS * 10)).toFixed(2))
 }
 export const stepDown = (ex: Exercise, v: number) => (v <= lowest(ex) ? v : roundDown(ex, v - EPS * 100))
 export const roundNearest = (ex: Exercise, v: number) => {

@@ -84,9 +84,16 @@ export function useSaveBackup(): () => Promise<void> {
 export function useDose() {
   const { t, num } = useT()
   const load = (id: string, value: number) => (isHelp(byId[id]) ? t.today.helpShort(num(value)) : `${num(value)} ${t.kg}`)
-  return (id: string, sets: number, reps: number, value: number) => {
+  return (id: string, sets: number, reps: number, value: number, amounts?: number[], weights?: number[]) => {
     const { kind } = byId[id]
     const counted = reps || (kind === 'W' ? value : 0)
+    if (weights && amounts && weights.some(n => n !== value)) {
+      return weights.map((w, i) => load(id, w) + ' × ' + num(amounts[i]) + ' ' + (counted ? t.repsShort : t.secondsShort)).join(' · ')
+    }
+    if (amounts?.length && amounts.some(n => n !== (counted || (kind === 'H' ? value : CARRY_SECONDS)))) {
+      const actual = amounts.every(n => n === amounts[0]) ? num(sets) + ' × ' + num(amounts[0]) : amounts.map(num).join(' / ')
+      return actual + ' ' + (counted ? t.repsShort : t.secondsShort) + (isLoaded(byId[id]) ? ', ' + load(id, value) : '')
+    }
     const amount = counted ? `${num(counted)} ${t.repsShort}` : `${num(kind === 'H' ? value : CARRY_SECONDS)} ${t.secondsShort}`
     return `${num(sets)} × ${amount}${isLoaded(byId[id]) ? `, ${load(id, value)}` : ''}`
   }

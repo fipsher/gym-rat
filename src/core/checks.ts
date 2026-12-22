@@ -22,7 +22,7 @@ export const shape = (fields: Record<string, Check>): Check => v =>
 export const record = (key: Check, value: Check): Check => v =>
   isObject(v) && Object.entries(v).every(([k, x]) => key(k) && value(x))
 
-export const feedback = maybe(oneOf('easy', 'good', 'hard'))
+export const feedback = maybe(oneOf('easy', 'good', 'hard', 'failed', 'pain'))
 const weekdays = list(v => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 6)
 
 export const profile = shape({
@@ -43,5 +43,7 @@ export const common = {
   reminded: orNull(isDate),
   notices: list(shape({ kind: oneOf('easier', 'offerHarder', 'rotated', 'variant'), from: exercise, to: exercise })),
 }
-export const entries = list(shape({ id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
-export const draftItem = shape({ done: bool, value: maybe(num), feedback, swap: maybe(exercise) })
+const amount: Check = v => Number.isSafeInteger(v) && Number(v) > 0
+const warmWeights = maybe(list(num))
+export const entries = list(shape({ amounts: maybe(some(amount)), weights: maybe(some(num)), warmWeights, id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
+export const draftItem = shape({ warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise) })

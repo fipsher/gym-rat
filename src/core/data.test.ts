@@ -66,3 +66,19 @@ test('a backup with a recording and an easier draft is valid; a bad recording is
   for (const garmin of [{ ...rec, id: 0 }, { ...rec, minutes: -1 }]) expect(parse({ sessions: [{ ...fullData.sessions[0], garmin }] })).toEqual(invalid)
   expect(parse({ draft: { ...fullData.draft, easier: false } })).toEqual(invalid)
 })
+
+test('equipment and checked work round-trip, malformed increments and sets are rejected', () => {
+  const steps = { 'machine-row': 4.5 }
+  const draft = { ...fullData.draft!, items: { 0: { done: false, warmWeights: [20], work: [{ amount: 8, done: true }, { amount: 6, done: false }] } } }
+  expect(parse({ steps, draft })).toEqual({ ok: true, data: { ...fullData, steps, draft } })
+  expect(parse({ steps: { 'machine-row': 0 } })).toEqual(invalid)
+  expect(parse({ draft: { ...draft, items: { 0: { done: true, work: [{ amount: -2, done: true }] } } } })).toEqual(invalid)
+})
+
+test('mixed working weights must match the logged amounts', () => {
+  const entry = { id: 'bench-press', sets: 2, reps: 6, value: 35, amounts: [8, 6], warmWeights: [20] }
+  const log = (weights: number[]) => parse({ sessions: [{ date: '2026-12-01', day: 'fullA', entries: [{ ...entry, weights }] }] })
+  expect(log([40, 35]).ok).toBe(true)
+  expect(log([40])).toEqual(invalid)
+  expect(parse({ steps: { plank: 5 } })).toEqual(invalid)
+})
