@@ -334,3 +334,32 @@ test('one ticked bodyweight set keeps today’s number after an older workout is
   expect(fixed.targets[PUSH].value).toBe(11)
   expect(find(fixed, PUSH, D)).toMatchObject({ value: 10, work: [{ amount: 10 }, { amount: 10 }] })
 })
+
+test('a swap caused by a typo goes back whatever the level, but not in a plan made since', () => {
+  const d = run(push('pull-up', 9), 'pull-up', [sets([3], [3]), 'failed'])
+  expect(d.plan!.days[0].items[0].id).not.toBe('pull-up')
+  expect(correct(d, 'pull-up', sets([9], [9])).plan!.days[0].items[0].id).toBe('pull-up')
+  const rebuilt = { ...d, plan: { ...d.plan!, extrasSince: addDays(BEFORE, 1) } }
+  expect(correct(rebuilt, 'pull-up', sets([9], [9])).plan).toEqual(rebuilt.plan)
+})
+
+test('older saves: one lighter set does not lower the next weight', () => {
+  const d = fresh({ targets: { [KEY]: at(60, { last: BEFORE, reps: 8 }) }, sessions: [{ date: BEFORE, day: 'fullA', entries: [
+    { id: 'bench-press', sets: 3, reps: 7, low: 6, value: 60, amounts: [7, 7, 7] }] }] })
+  expect(correct(d, 'bench-press', sets([7, 60], [7, 60], [7, 40])).targets[KEY].value).toBe(60)
+})
+
+test('a correction that was itself wrong can be corrected with a workout in progress', () => {
+  for (const work of [[...sets([10]), { amount: 100, done: false }], [...sets([100]), { amount: 100, done: false }].map(s => ({ ...s, done: false }))]) {
+    const today = edit(log(PUSH, sets([100], [100]), undefined, oneDay({ targets: { [PUSH]: at(10) } })), PUSH, { work }, D)
+    const fixed = correct(correct(today, PUSH, sets([50], [50])), PUSH, sets([10], [10]))
+    expect(find(fixed, PUSH, D).work.map(s => s.amount)).toEqual([10, 10])
+    expect(find(fixed, PUSH, D).value).toBe(10)
+  }
+})
+
+test('an offer earned by an earlier workout stays', () => {
+  const id = 'incline-push-up'
+  const d = run(push(id, 15), id, [sets([15], [15]), 'easy'], [sets([100], [100]), 'easy'])
+  expect(correct(d, id, sets([10], [10]), 1).notices).toEqual(run(push(id, 15), id, [sets([15], [15]), 'easy'], [sets([10], [10]), 'easy']).notices)
+})

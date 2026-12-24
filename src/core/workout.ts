@@ -223,7 +223,7 @@ export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | u
     const wanted = easierOf[from]
     const fits = !has(x, wanted) && !d.swappedOut.includes(wanted) && isEligible(p, wanted, date)
     const to = fits ? wanted : swapOptions(p, x.theme, x.items, index, d.swappedOut, date)[0]
-    if (to) moved.push({ day: x.theme, to })
+    if (to) moved.push({ day: x.theme, to, since: plan.extrasSince })
     if (to && !notices.length) notices.push({ kind: 'easier', from, to })
     return to
   })
@@ -236,8 +236,8 @@ export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | u
 }
 
 /** Takes back what `react` moved, where it is still in place. */
-export const putBack = (plan: Plan, from: string, moved: Moved[]): Plan => moved.reduce((all, { day, to }) =>
-  replaceInPlan(all, to, x => (x.theme === day && !has(x, from) ? from : undefined)), plan)
+export const putBack = (plan: Plan, from: string, moved: Moved[]): Plan => moved.reduce((all, { day, to, since }) =>
+  replaceInPlan(all, to, x => (since === plan.extrasSince && x.theme === day && !has(x, from) ? from : undefined)), plan)
 
 export function finish(d: Data, date: string): { data: Data } | { error: 'nothingTicked' } {
   const { day, items } = todaysWorkout(d, date)

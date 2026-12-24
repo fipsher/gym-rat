@@ -65,7 +65,7 @@ export interface Week { from: string; days: WeekDays }
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
 export interface WorkSet { amount: number; weight?: number; done: boolean }
 export interface WarmSet { reps: number; weight: number }
-export interface Moved { day: Theme; to: string }
+export interface Moved { day: Theme; to: string; /** The plan's extrasSince: another plan is left alone. */ since: string }
 /** What a workout asked for and the target before it, so that a correction can work the next weight out again. */
 export interface Goal {
   value: number; /** Reps, or seconds, every set needed. */ least: number; /** Top of the rep range. */ high: number

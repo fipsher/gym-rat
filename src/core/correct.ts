@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
-import { CARRY_SECONDS, isLoaded, logged, targetKey } from './dose'
+import { CARRY_SECONDS, isHelp, isLoaded, logged, targetKey } from './dose'
 import { resultOf } from './progress'
-import { isEligible } from './select'
+import { hurts } from './select'
 import type { Data, Entry, Exercise, Goal, Moved, Session, Target, WorkSet } from './types'
 import { anyDone, askedFor, draftOn, editItem, putBack, react, todaysWorkout } from './workout'
 
@@ -48,8 +48,10 @@ const resultFor = (d: Data, e: Entry, date: string) => resultOf(exerciseOf(e), e
 function guessTarget(d: Data, session: Session, before: Entry, after: Entry, old: Target | null): Target | null {
   const others = d.sessions.filter(s => s !== session && s.date === session.date && s.entries.some(e => keyOf(e) === keyOf(before)))
   if (old?.last !== session.date || others.length || before.value === after.value) return old
-  // One short set of a bodyweight exercise or hold does not lower the next one.
-  const value = isLoaded(byId[after.id]) ? after.value : Math.max(...setsOf(after).map(s => s.amount))
+  // One short or lighter set does not lower the next workout.
+  const ex = byId[after.id]
+  const numbers = setsOf(after).map(s => s.weight ?? s.amount)
+  const value = isHelp(ex) ? Math.min(...numbers) : Math.max(...numbers)
   return { ...old, value, good: 0, hard: 0, ...(old.reps !== undefined && { reps: lowOf(before) }) }
 }
 
@@ -91,10 +93,11 @@ export function correctSession(d: Data, index: number, entries: Entry[], today: 
     }
 
     // The same for what the result said about the exercise itself, unless a later result said it too.
-    if (was?.event && was.event !== now?.event && !laterEvents(d, index, key).includes(was.event)) {
-      notices = notices.filter(n => n.from !== id || n.kind !== was.event)
+    if (was?.event && was.event !== now?.event && !eventsOf(d.sessions.slice(index + 1), d, key).includes(was.event)) {
+      const earlier = was.event === 'offerHarder' && eventsOf(d.sessions.slice(0, index), d, key).includes(was.event)
+      if (!earlier) notices = notices.filter(n => n.from !== id || n.kind !== was.event)
       if (was.event === 'easier') {
-        if (isEligible(d.profile!, id, today) && !d.swappedOut.includes(id)) plan = putBack(plan, id, before.goal?.moved ?? [])
+        if (!hurts(d.profile!, byId[id]) && !d.swappedOut.includes(id)) plan = putBack(plan, id, before.goal?.moved ?? [])
         moved.set(after, [])
       }
     }
@@ -136,15 +139,17 @@ function rebased(d: Data, index: number, e: Entry, was: Target | null, now: Targ
   return { ...goal, ...(followed && right), target: now, ...((restart || (now?.sessions ?? 0) < 3) && { learning: true as const }) }
 }
 
-/** What later results that counted said about the exercise. */
-const laterEvents = (d: Data, index: number, key: string) => d.sessions.slice(index + 1).flatMap(s =>
+/** What the results that counted said about the exercise. */
+const eventsOf = (sessions: Session[], d: Data, key: string) => sessions.flatMap(s =>
   s.entries.filter(e => e.goal && keyOf(e) === key).map(e => resultFor(d, e, s.date)?.event))
 
 /** Sets ticked in the workout in progress keep the numbers they were done with; the others follow the correction. */
 function keepTicked(before: Data, after: Data, ids: string[], today: string): Data {
   const draft = draftOn(before, today)
   if (!draft || after.draft !== draft) return after
-  const now = todaysWorkout(after, today).items
+  // Numbers kept by an earlier correction are not what the workout asks for now.
+  const items = Object.fromEntries(Object.entries(draft.items).map(([k, x]) => [k, x && (({ reps: _, value: __, ...rest }) => rest)(x)]))
+  const now = todaysWorkout({ ...after, draft: { ...draft, items } }, today).items
   return todaysWorkout(before, today).items.reduce((d, i) => {
     const next = now.find(x => x.index === i.index)
     const edit = draft.items[i.index]
