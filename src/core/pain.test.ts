@@ -1,27 +1,15 @@
 import { expect, test } from 'vitest'
 import { byId, exercises } from './catalogue'
 import { correctEntry, correctSession, savedItem } from './correct'
-import { emptyData } from './data'
 import { addDays } from './dates'
-import { buildPlan } from './days'
+import { draftOn, editItem as editItemAt } from './draft'
 import { shapeGlutes, strongClimber } from './fixtures'
-import type { Data, DraftItem, Profile, Target } from './types'
-import * as w from './workout'
-
-const D = '2026-12-03'
-const fresh = (p: Profile = strongClimber, n = 2): Data => ({ ...emptyData('en'), profile: p, plan: buildPlan(p, n, [], D) })
-const second = (d: Data = fresh()): Data => ({ ...d, sessions: [{ date: addDays(D, -2), day: d.plan!.days[0].theme, entries: [] }] })
-const index = (d: Data, id: string, date = D) => w.todaysWorkout(d, date).items.find(i => i.ex.id === id)!.index
-const editItem = (d: Data, id: string, patch: Partial<DraftItem>, date = D) => w.editItem(d, index(d, id, date), patch, date)
-const setShort = (d: Data, short: boolean) => w.setShort(d, short, D)
-const swapToday = (d: Data, from: string, to: string) => w.swapToday(d, index(d, from), to, D)
-const swapForGood = (d: Data, from: string, to: string) => w.swapForGood(d, index(d, from), to, D)
-const at = (value: number, more: Partial<Target> = {}): Target => ({ value, good: 0, hard: 0, sessions: 5, last: D, ...more })
-const tick = (d: Data, id: string) => editItem(d, id, { done: true })
-const done = (d: Data, date = D) => { const r = w.finish(d, date); if ('error' in r) throw new Error(r.error); return r.data }
-const item = (d: Data, id: string, date = D) => w.todaysWorkout(d, date).items.find(i => i.ex.id === id)!
-const shown = (d: Data, date = D) => w.todaysWorkout(d, date).items.map(i => i.ex.id)
-const planned = (d: Data, n: number) => d.plan!.days[n].items.map(i => i.id)
+import { canPutBack, returnPainful } from './pain'
+import { pastWorkout, savePastWorkout } from './past'
+import { swapForGood as swapForGoodAt } from './swap'
+import { at, D, done, editItem, fresh, index, item, planned, second, setShort, shown, swapForGood, swapToday, tick } from './testing'
+import type { Data, DraftItem, Profile } from './types'
+import { undoFinish } from './workout'
 
 const pain = (d: Data, id: string, more: Partial<DraftItem> = {}) => editItem(d, id, { feedback: 'pain', ...more })
 const painNotice = (from: string, to: string) => ({ kind: 'pain' as const, from, to })
@@ -52,8 +40,8 @@ test('pain counts when no set of that exercise was ticked, also when a short day
 test('put back returns the painful exercise to its place, lighter', () => {
   const start: Data = { ...once(), targets: { 'bench-press@6': at(50, { reps: 8, good: 1 }) } }
   const end = done(pain(start, 'bench-press', { done: true }))
-  expect(w.canPutBack(end, end.notices[0])).toBe(true)
-  const back = w.returnPainful(end, end.notices[0])
+  expect(canPutBack(end, end.notices[0])).toBe(true)
+  const back = returnPainful(end, end.notices[0])
   expect([back.plan, back.swappedOut, back.notices, back.undo]).toEqual([start.plan, [], [], null])
   expect(item(back, 'bench-press', addDays(D, 2))).toMatchObject({ planned: 45, reps: 6 })
 })
@@ -124,18 +112,18 @@ test('two painful exercises do not replace each other, and the replacement can h
 test('undo takes the pain change back, and a manual swap ends the offer to put it back', () => {
   const start = pain(once(), 'bench-press', { done: true })
   const end = done(start)
-  const undone = w.undoFinish(end)
+  const undone = undoFinish(end)
   expect([undone.plan, undone.targets, undone.swappedOut, undone.notices]).toEqual([start.plan, {}, [], []])
   const date = addDays(D, 2)
-  const own = w.swapForGood(end, index(end, 'machine-chest-press', date), 'incline-push-up', date)
-  expect(w.canPutBack(own, end.notices[0])).toBe(false)
+  const own = swapForGoodAt(end, index(end, 'machine-chest-press', date), 'incline-push-up', date)
+  expect(canPutBack(own, end.notices[0])).toBe(false)
 })
 
 test('pain in a workout that only goes into history leaves the plan alone', () => {
   const past = addDays(D, -3)
   const start: Data = { ...once(), sessions: [{ date: addDays(D, -1), day: 'fullBody', entries: [] }] }
-  const editor = w.pastWorkout(start, past, D)!
-  const saved = w.savePastWorkout(start, w.editItem(editor, 0, { done: true, feedback: 'pain' }, past), D)
+  const editor = pastWorkout(start, past, D)!
+  const saved = savePastWorkout(start, editItemAt(editor, 0, { done: true, feedback: 'pain' }, past), D)
   expect(saved.sessions).toHaveLength(2)
   expect([saved.plan, saved.targets, saved.swappedOut]).toEqual([start.plan, start.targets, []])
 })
@@ -143,7 +131,7 @@ test('pain in a workout that only goes into history leaves the plan alone', () =
 test('stopping before any set is ticked still applies the pain, logs nothing and keeps the mark overnight', () => {
   const marked = pain(once(), 'bench-press')
   const tomorrow = addDays(D, 1)
-  expect(w.draftOn(marked, tomorrow)).toBe(marked.draft)
+  expect(draftOn(marked, tomorrow)).toBe(marked.draft)
   const end = done(marked, tomorrow)
   expect([end.sessions, end.draft, end.undo]).toEqual([[], null, null])
   expect(end.notices).toEqual([painNotice('bench-press', 'machine-chest-press')])
@@ -153,7 +141,7 @@ test('stopping before any set is ticked still applies the pain, logs nothing and
 test('a past workout with only a pain mark is not saved', () => {
   const past = addDays(D, -3)
   const start = { ...once(), sessions: [{ date: addDays(D, -9), day: 'fullBody' as const, entries: [] }] }
-  expect(w.savePastWorkout(start, w.editItem(w.pastWorkout(start, past, D)!, 0, { feedback: 'pain' }, past), D)).toBe(start)
+  expect(savePastWorkout(start, editItemAt(pastWorkout(start, past, D)!, 0, { feedback: 'pain' }, past), D)).toBe(start)
 })
 
 test.each([0, 2.5, 5, 10, 20])('%s kg of help always rises after pain', value => {

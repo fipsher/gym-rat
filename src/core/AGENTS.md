@@ -2,18 +2,22 @@
 
 ## Where changes belong
 
-- Start in src/core/workout.ts for the workout lifecycle. Follow its calls to
-  schedule.ts for calendar decisions, days.ts for plan construction, select.ts
-  for eligibility, dose.ts for sets and loads, and progress.ts for feedback.
-  Keep these rules independent of React and return structured results for
-  the UI to translate.
+- The workout lifecycle is split by subject. draft.ts holds the workout in
+  progress, view.ts works out what a workout asks for, swap.ts exchanges
+  exercises, and workout.ts finishes a workout and undoes that. pain.ts handles
+  Pain marks, plan.ts changes the plan, past.ts logs an earlier day and
+  correct.ts corrects a saved one.
+- These files call schedule.ts for calendar decisions, days.ts for plan
+  construction, select.ts for eligibility, dose.ts for sets and loads, and
+  progress.ts for feedback. Keep these rules independent of React and return
+  structured results for the UI to translate.
 - Use dates.ts for local YYYY-MM-DD values and day arithmetic. Monday is 0.
   Derive today from the local calendar. UTC arithmetic inside the helpers
   avoids daylight-saving shifts.
-- Add adjacent Vitest cases using fixtures.ts and explicit dates. For selection
-  changes, cover pain exclusions and what happens when no eligible replacement
-  exists. For plan changes, check a partially completed draft as well as a
-  fresh workout.
+- Add adjacent Vitest cases using fixtures.ts, the helpers in testing.ts and
+  explicit dates. For selection changes, cover pain exclusions and what happens
+  when no eligible replacement exists. For plan changes, check a partially
+  completed draft as well as a fresh workout.
 
 ## Compatibility
 

@@ -4,8 +4,10 @@ import { buildPlan } from './days'
 import { fullDataV1, strongClimber } from './fixtures'
 import { migrateV1 } from './migrate'
 import { nextDay } from './schedule'
+import { optionsFor, swapToday } from './swap'
 import type { Data } from './types'
-import { finish, optionsFor, swapToday, todaysWorkout } from './workout'
+import { todaysWorkout } from './view'
+import { finish } from './workout'
 
 const D = '2026-12-03'
 const migrate = (change: object = {}) => migrateV1({ ...fullDataV1, ...change }, D)!

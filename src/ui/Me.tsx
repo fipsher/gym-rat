@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { updateProfile } from '../core/workout'
+import { updateProfile } from '../core/plan'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, RestoreBackup, useSaveBackup, useToday } from './common'

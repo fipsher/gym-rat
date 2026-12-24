@@ -2,8 +2,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { GARMIN_KEY } from '../core/garmin'
 import { dayOn } from '../core/schedule'
-import { previewWorkout } from '../core/workout'
 import type { Data } from '../core/types'
+import { previewWorkout } from '../core/view'
 import { climberData, D, openApp, stored, useCleanApp } from './testing'
 
 useCleanApp()

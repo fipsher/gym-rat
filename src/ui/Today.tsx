@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
+import { draftOn, editItem, setShort } from '../core/draft'
+import { canPutBack, returnPainful } from '../core/pain'
+import { acceptHarder, acceptVariant, dismissNotice, equipmentStep, offerVariants, rotateIfDue, upgradeSplit } from '../core/plan'
 import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
+import { swapChoices, swapForGood, swapToday } from '../core/swap'
 import type { Data } from '../core/types'
-import {
-  canPutBack, returnPainful, equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
-} from '../core/workout'
+import { dayMuscles, type Item, previewWorkout, todaysWorkout } from '../core/view'
+import { finish, undoFinish } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Heading, useDose, useSaveBackup, useToday } from './common'

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SetTable } from './SetTable'
 import type { DraftItem, Feedback } from '../core/types'
-import type { Item } from '../core/workout'
+import type { Item } from '../core/view'
 import { useT } from '../i18n'
 import { Heading, leaveField } from './common'
 import { Demo } from './Demo'
