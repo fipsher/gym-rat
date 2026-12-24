@@ -4,7 +4,7 @@ import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
-  equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  canPutBack, returnPainful, equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -167,8 +167,9 @@ function Notices() {
   const date = useToday()
   const saveBackup = useSaveBackup()
   const rotated = data.notices.filter(n => n.kind === 'rotated')
-  const ask = (key: string, text: string, yes: [string, () => void], no?: [string, () => void]) => <div className="tip" key={key}>
+  const ask = (key: string, text: string, yes: [string, () => void], no?: [string, () => void], small?: string) => <div className="tip" key={key}>
     <p>{text}</p>
+    {small && <p className="muted">{small}</p>}
     <div className="two"><button type="button" className="choice" onClick={yes[1]}>{yes[0]}</button>{no && <button type="button" className="choice" onClick={no[1]}>{no[0]}</button>}</div>
   </div>
   return <>
@@ -176,9 +177,11 @@ function Notices() {
       {rotated.map(n => <p key={`${n.from}-${n.to}`}>{t.today.rotated(ex(n.from).name, ex(n.to).name)}</p>)}
       <div className="two"><button type="button" className="choice" onClick={() => update(d => ({ ...d, notices: d.notices.filter(n => n.kind !== 'rotated') }))}>{t.today.ok}</button></div>
     </div>}
-    {data.notices.filter(n => n.kind !== 'rotated').map(n => {
+    {data.notices.filter(n => n.kind !== 'rotated' && (n.kind !== 'pain' || n.from === n.to || canPutBack(data, n))).map(n => {
       const [from, to] = [ex(n.from).name, ex(n.to).name]
       const dismiss = () => update(d => dismissNotice(d, n))
+      if (n.kind === 'pain') return n.from === n.to ? ask(`pain-${n.from}`, t.today.painLighter(from), [t.today.ok, dismiss], undefined, t.setup.painNotice)
+        : ask(`pain-${n.from}`, t.today.painSwapped(from, to), [t.today.ok, dismiss], [t.today.putBack, () => update(d => returnPainful(d, n))], t.setup.painNotice)
       return n.kind === 'easier' ? ask(n.from, t.today.easier(from, to), [t.today.ok, dismiss])
         : n.kind === 'variant' ? ask(`variant-${n.from}`, t.today.variant(from, to), [t.today.switchTo, () => update(d => acceptVariant(d, n))], [t.today.keep, dismiss])
         : ask(n.from, t.today.offerHarder(from, to), [t.today.tryIt, () => update(d => acceptHarder(d, n))], [t.today.notNow, dismiss])

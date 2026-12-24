@@ -1,5 +1,5 @@
 import { byId } from './catalogue'
-import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
+import { isHelp, isLoaded, roundDown, roundNearest, stepDown, stepUp } from './dose'
 import { ageOn, daysBetween, weekday } from './dates'
 import type { Data, Entry, Exercise, Feedback, Goal, Muscle, Target } from './types'
 
@@ -40,13 +40,27 @@ const lighter = (ex: Exercise, v: number) =>
       : ex.kind === 'W' || ex.kind === 'H' ? stepDown(ex, v)
         : Math.min(stepDown(ex, v), roundDown(ex, v * 0.95))
 
+const ease = (ex: Exercise, value: number, factor: number) =>
+  isHelp(ex) ? roundNearest(ex, value / factor)
+    : Math.min(value, Math.max(limits(ex).low, roundDown(ex, value * factor)))
+
 /** Planned value after time off. A clock that moved backwards gives negative days, which is no break. */
 export function afterBreak(ex: Exercise, value: number, daysOff: number): { value: number; restart: boolean } {
   const factor = daysOff >= 56 ? 0.7 : daysOff >= 28 ? 0.8 : daysOff >= 14 ? 0.9 : 1
   if (factor === 1) return { value, restart: false }
-  const eased = isHelp(ex) ? roundNearest(ex, value / factor)
-    : Math.min(value, Math.max(limits(ex).low, roundDown(ex, value * factor)))
-  return { value: eased, restart: factor === 0.7 }
+  return { value: ease(ex, value, factor), restart: factor === 0.7 }
+}
+
+/**
+ * After a Pain mark: 10% easier, like two weeks off, than the easiest of the plan and what was used.
+ * Help rises at least one step. The lowest weight, reps or hold stays.
+ */
+export function afterPain(ex: Exercise, planned: number, used: number[] = []): number {
+  if (isHelp(ex)) {
+    const help = Math.max(planned, ...used)
+    return Math.max(stepUp(ex, help), ease(ex, help, 0.9))
+  }
+  return ease(ex, Math.max(Math.min(planned, ...used), Math.min(planned, limits(ex).low)), 0.9)
 }
 
 /** prev.value is the planned value, after any break reduction. */
@@ -81,13 +95,17 @@ export function applyResult(
 
 /**
  * What a logged result makes of the target the workout started from.
- * Null keeps that target: a set was missed, stopped for pain or cut short.
+ * Null keeps that target: a set was missed or cut short. Pain makes it lighter.
  */
 export function resultOf(ex: Exercise, e: Entry, goal: Goal, date: string, birthday: string): ReturnType<typeof applyResult> | null {
   const least = Math.min(...(e.amounts ?? [e.reps || e.value]))
   const incomplete = !!e.weights || goal.missed || least < goal.least
-  if (e.feedback === 'pain' || (incomplete && e.feedback !== 'failed' && e.feedback !== 'hard')) return null
   const old = goal.target
+  if (e.feedback === 'pain') {
+    const used = isLoaded(ex) ? e.weights ?? [e.value] : [least]
+    return { target: { value: afterPain(ex, goal.value, used), good: 0, hard: 0, sessions: old?.sessions ?? 0, last: date } }
+  }
+  if (incomplete && e.feedback !== 'failed' && e.feedback !== 'hard') return null
   const low = e.low ?? e.reps
   const eased = !old || old.value !== goal.value
   return applyResult(ex, {

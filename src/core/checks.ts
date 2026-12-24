@@ -43,10 +43,10 @@ export const common = {
   measurements: list(shape({ date: isDate, weightKg: maybe(num), waist: maybe(num), hips: maybe(num), arm: maybe(num) })),
   lastBackup: orNull(isDate),
   reminded: orNull(isDate),
-  notices: list(shape({ kind: oneOf('easier', 'offerHarder', 'rotated', 'variant'), from: exercise, to: exercise })),
+  notices: list(shape({ kind: oneOf('easier', 'offerHarder', 'rotated', 'variant', 'pain'), from: exercise, to: exercise })),
 }
 const amount: Check = v => Number.isSafeInteger(v) && Number(v) > 0
 const warmWeights = maybe(list(num))
 const goal = maybe(shape({ value: num, least: num, high: num, off: maybe(num), oldPlan: maybe(oneOf(true)), asked: maybe(shape({ value: num, least: num })), step: maybe(v => num(v) && Number(v) > 0), missed: maybe(oneOf(true)), learning: maybe(oneOf(true)), target: orNull(target), moved: maybe(list(shape({ day: v => typeof v === 'string', to: exercise }))) }))
 export const entries = list(shape({ goal, amounts: maybe(some(amount)), weights: maybe(some(num)), warmWeights, id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
-export const draftItem = shape({ warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise) })
+export const draftItem = shape({ warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise), hurt: maybe(list(exercise)) })

@@ -2,7 +2,7 @@ import { byId, exercises } from './catalogue'
 import { daysBetween, isDate } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
 import { CARRY_SECONDS, isLoaded, isHelp, logged, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
-import { afterBreak, resultOf, easierOf, harderOf, variantOf } from './progress'
+import { afterBreak, afterPain, resultOf, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
 import { extrasDue, hurts, isEligible } from './select'
@@ -51,10 +51,10 @@ function newDraft(d: Data, day: number, date: string): Draft {
   return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
 }
 
-const started = (i?: DraftItem) => !!(i?.done || i?.warmWeights?.length || i?.work?.some(s => s.done))
+const started = (i?: DraftItem) => !!(i?.done || i?.feedback === 'pain' || i?.hurt?.length || i?.warmWeights?.length || i?.work?.some(s => s.done))
 export const anyDone = (draft?: Draft | null) => Object.values(draft?.items ?? {}).some(started)
 
-/** The workout in progress. One begun on another day counts only if something in it is ticked. */
+/** The workout in progress. One begun on another day counts only if something in it is ticked or marked with Pain. */
 export const draftOn = (d: Data, date: string): Draft | null =>
   d.draft && (d.draft.date === date || anyDone(d.draft)) ? d.draft : null
 
@@ -111,9 +111,9 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
 
 /** Past midnight the numbers stay as they were shown; a workout left for longer is worked out again. */
 export function todaysWorkout(d: Data, date: string): View {
-  const draft = current(d, date)
-  return view(d, draft, daysBetween(draft.date, date) === 1 ? draft.date : date)
+  return viewOn(d, current(d, date), date)
 }
+const viewOn = (d: Data, draft: Draft, date: string) => view(d, draft, daysBetween(draft.date, date) === 1 ? draft.date : date)
 /** A later day assumes that training goes on until then, so it shows only a break there has already been. */
 export const previewWorkout = (d: Data, day: number, date: string, today: string) => view(d, newDraft(d, day, date), date, today)
 
@@ -187,34 +187,97 @@ export function swapChoices(d: Data, index: number, date: string, logged: string
   return { suggested: [...ranked, ...more].slice(0, 3), all: exercises.map(e => e.id).filter(free) }
 }
 
+/** A swap clears the item, but not the fact that `leaving` hurt. Choosing an exercise again takes its mark back. */
+const hurtBefore = (item: DraftItem | undefined, leaving: string | null, to: string): Pick<DraftItem, 'hurt'> => {
+  const hurt = [...new Set([...(item?.hurt ?? []), ...(item?.feedback === 'pain' && leaving ? [leaving] : [])])].filter(id => id !== to)
+  return hurt.length ? { hurt } : {}
+}
+
 export const swapToday = (d: Data, index: number, id: string, date: string): Data =>
   edit(d, date, draft => ({
-    ...draft, items: { ...draft.items, [index]: { done: false, ...(id === draft.workout[index].id ? {} : { swap: id }) } },
+    ...draft, items: { ...draft.items, [index]: {
+      done: false, ...(id === draft.workout[index].id ? {} : { swap: id }), ...hurtBefore(draft.items[index], shownItems(draft)[index].id, id),
+    } },
   }))
 
 const put = (items: PlanItem[], index: number, id: string) => items.map((x, i) => (i === index ? fillPlace(x, id) : x))
 
 /** Changes the workout in progress and, if its day is still in the plan, that day. */
 export function swapForGood(d: Data, index: number, id: string, date: string): Data {
-  const { day, workout } = current(d, date)
+  const now = current(d, date)
+  const { day, workout } = now
   const { place, id: old } = workout[index]
+  const hurt = hurtBefore(now.items[index], shownItems(now)[index].id, id)
   return {
-    ...edit(d, date, draft => ({ ...draft, workout: put(draft.workout, index, id), items: { ...draft.items, [index]: { done: false } } })),
+    ...edit(d, date, draft => ({ ...draft, workout: put(draft.workout, index, id), items: { ...draft.items, [index]: { done: false, ...hurt } } })),
     plan: { ...d.plan!, days: d.plan!.days.map(x => (x.theme === day && x.items[index]?.place === place && x.items[index].id === old ? { ...x, items: put(x.items, index, id) } : x)) },
     swappedOut: [...d.swappedOut.filter(x => x !== id && x !== old), ...(old && old !== id ? [old] : [])],
   }
 }
 
 /** Puts another exercise in place of `from` wherever the plan has it; `pick` chooses it per place. */
-const replaceInPlan = (plan: Plan, from: string, pick: (day: TrainingDay, index: number) => string | undefined): Plan => ({
+const replaceInPlan = (plan: Plan, from: string, pick: (day: TrainingDay, index: number) => string | undefined, hurt = false): Plan => ({
   ...plan,
   days: plan.days.map(day => {
     const index = day.items.findIndex(i => i.id === from)
     const to = index < 0 ? undefined : pick(day, index)
-    return to ? { ...day, items: put(day.items, index, to) } : day
+    if (!to) return day
+    const items = put(day.items, index, to)
+    return { ...day, items: hurt ? items.map((x, i) => (i === index ? { ...x, was: from } : x)) : items }
   }),
 })
 const has = (day: TrainingDay, id: string) => day.items.some(i => i.id === id)
+
+/** Exercises marked with Pain in this workout, ticked or not, with the numbers they were planned at. */
+function painful(d: Data, date: string): { item: Item; swappedAway: boolean }[] {
+  const draft = { ...current(d, date), short: false }
+  const marked = viewOn(d, draft, date).items.filter(i => i.feedback === 'pain').map(item => ({ item, swappedAway: false }))
+  const left = Object.entries(draft.items).flatMap(([index, x]) => (x?.hurt ?? []).flatMap(id =>
+    viewOn(d, { ...draft, items: { [index]: { done: false, swap: id } } }, date).items.filter(i => i.index === +index)
+      .map(item => ({ item, swappedAway: true }))))
+  return [...marked, ...left.filter(x => !marked.some(m => m.item.ex.id === x.item.ex.id))]
+}
+
+/**
+ * A painful exercise makes way for the suitable one that loads the fewest of the same areas, and is lighter if it returns.
+ * It stays, only lighter, if nothing else fits or the person swapped it just for the day.
+ */
+function easePain(d: Data, date: string): Pick<Data, 'plan' | 'targets' | 'swappedOut' | 'notices'> {
+  const marks = painful(d, date)
+  const ids = marks.map(m => m.item.ex.id)
+  const targets = { ...d.targets }
+  const swappedOut = [...d.swappedOut]
+  const notices = d.notices.filter(n => !ids.includes(n.from) && !ids.includes(n.to))
+  let plan = d.plan!
+  for (const { item: { ex, low, planned, value, work }, swappedAway } of marks) {
+    const from = ex.id
+    const key = targetKey(ex, low)
+    // The same exercise may have a target at another rep count, for another place.
+    for (const [k, { reps: _, ...t }] of Object.entries(targets)) if (k !== key && k.startsWith(`${from}@`))
+      targets[k] = { ...t, value: afterPain(ex, t.value), good: 0, hard: 0 }
+    targets[key] = {
+      value: afterPain(ex, planned, work.map(s => (isLoaded(ex) ? s.weight ?? value : s.amount))),
+      good: 0, hard: 0, sessions: targets[key]?.sessions ?? 0, last: date,
+    }
+    if (!plan.days.some(x => has(x, from))) continue
+    const out = [...swappedOut, ...ids]
+    const shared = (id: string) => byId[id].avoid.filter(a => ex.avoid.includes(a)).length
+    let to: string | undefined
+    if (!swappedAway) plan = replaceInPlan(plan, from, (x, index) => {
+      // It must load fewer of these areas; if none of the place's own does, look in the fill list.
+      const find = (skip: string[]) => swapOptions(d.profile!, x.theme, x.items, index, skip, date)
+        .filter(id => !skip.includes(id) && (!shared(id) || shared(id) < ex.avoid.length)).sort((a, b) => shared(a) - shared(b))
+      const own = find(out)
+      const fit = own.length ? own : find([...out, ...candidates[x.items[index].place]])
+      const pick = to && fit.includes(to) ? to : fit[0]
+      to ??= pick
+      return pick
+    }, true)
+    if (to && !swappedOut.includes(from)) swappedOut.push(from)
+    notices.push({ kind: 'pain', from, to: to ?? from })
+  }
+  return { plan, targets, swappedOut, notices }
+}
 
 /** What an exercise that became too hard or too easy changes in the plan, and what to tell about it. */
 export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | undefined, date: string): { plan: Plan; notices: Notice[]; moved: Moved[] } {
@@ -232,7 +295,7 @@ export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | u
   })
   if (event === 'offerHarder') {
     const to = harderOf[from]
-    const free = plan.days.some(x => has(x, from) && !has(x, to))
+    const free = plan.days.some(x => has(x, from) && !has(x, to)) && !plan.days.some(x => x.items.some(i => i.was === to))
     if (free && !byId[to].avoid.some(a => p.pain.includes(a))) notices.push({ kind: 'offerHarder', from, to })
   }
   return { plan, notices, moved }
@@ -259,19 +322,23 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
     }
     return [{ ex: i.ex, low: i.low, entry, goal }]
   })
-  if (!ticked.length) return { error: 'nothingTicked' }
+  const eased = easePain(d, date)
+  if (!ticked.length) {
+    // Stopped before the first set: nothing to log, but the pain still counts. Undo would drop an older session.
+    return painful(d, date).length ? { data: { ...d, ...eased, draft: null, undo: null } } : { error: 'nothingTicked' }
+  }
 
   const p = d.profile!
-  const targets = { ...d.targets }
+  const { targets, swappedOut } = eased
   const notices: Notice[] = []
-  let plan = d.plan!
+  let plan = eased.plan!
   for (const i of ticked) {
     const result = resultOf(i.ex, i.entry, i.goal, date, p.birthday)
     if (!result) continue
     const { target, event } = result
     targets[targetKey(i.ex, i.low)] = target
 
-    const after = react({ ...d, plan }, i.ex.id, event, date)
+    const after = react({ ...d, plan, swappedOut }, i.ex.id, event, date)
     plan = after.plan
     notices.push(...after.notices)
     if (after.moved.length) i.goal.moved = after.moved
@@ -280,8 +347,8 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const { undo: _, ...before } = d
   return {
     data: {
-      ...d, plan, targets, draft: null, undo: before,
-      notices: [...d.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
+      ...d, plan, targets, swappedOut, draft: null, undo: before,
+      notices: [...eased.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
         entries: ticked.map(i => i.entry),
@@ -319,7 +386,7 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
   const date = edited.draft?.date
   if (!date || date >= today || !isDate(date)) return d
   const result = finish(edited, date)
-  if ('error' in result) return d
+  if ('error' in result || result.data.sessions.length === edited.sessions.length) return d
   const session = result.data.sessions.at(-1)!
   const saved = d.sessions.findLast(s => s.date === date)
   // These results leave the targets alone, and so must a later correction of them.
@@ -341,9 +408,9 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
 /** Takes back only what finishing changed, so calendar or measurement edits made since then stay. */
 export function undoFinish(d: Data): Data {
   if (!d.undo) return d
-  const { plan, targets, draft, notices } = d.undo
+  const { plan, targets, draft, notices, swappedOut } = d.undo
   // Only finish adds sessions; dropping the newest keeps recordings attached to older ones since.
-  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, undo: null }
+  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, swappedOut: d.swappedOut.filter(id => swappedOut.includes(id)), undo: null }
 }
 
 const rebuild = (d: Data, date: string): Data => ({
@@ -372,6 +439,15 @@ export function saveWeek(d: Data, days: WeekDays, from: string, today: string): 
 
 export const dismissNotice = (d: Data, n: Notice): Data =>
   ({ ...d, notices: d.notices.filter(x => x.from !== n.from || x.kind !== n.kind) })
+
+/** Whether the plan still has a stand-in for this painful exercise. */
+export const canPutBack = (d: Data, n: Notice): boolean => d.plan!.days.some(x => x.items.some(i => i.was === n.from))
+
+/** The person decides: a painful exercise returns to its places, with the lighter target it already has. */
+export const returnPainful = (d: Data, n: Notice): Data => ({
+  ...dismissNotice(d, n), undo: null, draft: noneTicked(d), swappedOut: d.swappedOut.filter(id => id !== n.from),
+  plan: { ...d.plan!, days: d.plan!.days.map(x => (has(x, n.from) ? x : { ...x, items: x.items.map(i => (i.was === n.from ? fillPlace(i, n.from) : i)) })) },
+})
 
 export const acceptHarder = (d: Data, n: Notice): Data => ({
   ...dismissNotice(d, n), undo: null, swappedOut: d.swappedOut.filter(id => id !== n.to),

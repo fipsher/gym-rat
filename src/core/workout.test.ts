@@ -537,7 +537,7 @@ test('uneven sets use the lowest result, pain never advances a target', () => {
   const work = [{ amount: 8, done: true }, { amount: 7, done: true }]
   const d = done(editItem(fresh(), 'bench-press', { work }))
   expect(d.sessions[0].entries[0]).toMatchObject({ reps: 7, amounts: [8, 7] })
-  expect(done(editItem(fresh(), 'bench-press', { work, feedback: 'pain' })).targets).toEqual({})
+  expect(done(editItem(fresh(), 'bench-press', { work, feedback: 'pain' })).targets).toEqual({ 'bench-press@6': { value: 32.5, good: 0, hard: 0, sessions: 0, last: D } })
 })
 
 test('mixed loads are kept in order without raising the target, warm-up alone is not work', () => {

@@ -57,9 +57,9 @@ test('one wrong set that kept the workout from counting', () => {
   expect(right.targets).toEqual(log('bench-press', sets([6, 40], [6, 40])).targets)
 })
 
-test('pain and a workout with a set left out still do not set the next weight', () => {
+test('after a correction pain still makes the plan lighter, and a workout with a set left out still changes nothing', () => {
   const pain = log('bench-press', sets([6, 400], [6, 400]), 'pain')
-  expect(correct(pain, 'bench-press', sets([6, 40], [6, 40])).targets).toEqual({})
+  expect(correct(pain, 'bench-press', sets([6, 40], [6, 40])).targets['bench-press@6'].value).toBe(32.5)
   const oneSet = log('bench-press', sets([6, 400]))
   expect(correct(oneSet, 'bench-press', sets([6, 40])).targets).toEqual({})
 })
