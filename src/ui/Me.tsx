@@ -96,7 +96,7 @@ function Credits() {
   return <>
     <Heading>{t.me.credits}</Heading>
     <div className="box credits">
-      <p>{t.me.creditsArt}</p>{link('https://github.com/bryllim/workout-guide')}{link('https://creativecommons.org/licenses/by-sa/4.0/')}
+      <p>{t.me.creditsArt}</p>{link('https://github.com/makehumancommunity')}
       <p>{t.me.creditsMap}</p>{link('https://github.com/GV79/react-body-highlighter')}
       <p>{t.me.creditsVideo}</p>
     </div>

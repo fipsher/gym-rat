@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       // A new version waits for "Update now" (src/ui/Update.tsx) or a full restart; it never switches by itself.
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,txt}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,txt}'] },
       manifest: {
         name: 'Gym Rat',
         short_name: 'Gym Rat',
