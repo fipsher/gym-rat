@@ -51,8 +51,17 @@ export function afterBreak(ex: Exercise, value: number, daysOff: number): { valu
   return { value: ease(ex, value, factor), restart: factor === 0.7 }
 }
 
-/** After a Pain mark: 10% lighter, like two weeks off. The lowest weight, reps or hold stays. */
-export const afterPain = (ex: Exercise, value: number): number => ease(ex, value, 0.9)
+/**
+ * After a Pain mark: 10% easier, like two weeks off, than the easiest of the plan and what was used.
+ * Help rises at least one step. The lowest weight, reps or hold stays.
+ */
+export function afterPain(ex: Exercise, planned: number, used: number[] = []): number {
+  if (isHelp(ex)) {
+    const help = Math.max(planned, ...used)
+    return Math.max(stepUp(ex, help), ease(ex, help, 0.9))
+  }
+  return ease(ex, Math.max(Math.min(planned, ...used), Math.min(planned, limits(ex).low)), 0.9)
+}
 
 /** prev.value is the planned value, after any break reduction. */
 export function applyResult(

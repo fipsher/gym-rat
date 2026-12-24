@@ -41,10 +41,10 @@ function newDraft(d: Data, day: number, date: string): Draft {
   return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
 }
 
-const started = (i?: DraftItem) => !!(i?.done || i?.warmWeights?.length || i?.work?.some(s => s.done))
+const started = (i?: DraftItem) => !!(i?.done || i?.feedback === 'pain' || i?.hurt?.length || i?.warmWeights?.length || i?.work?.some(s => s.done))
 export const anyDone = (draft?: Draft | null) => Object.values(draft?.items ?? {}).some(started)
 
-/** The workout in progress. One begun on another day counts only if something in it is ticked. */
+/** The workout in progress. One begun on another day counts only if something in it is ticked or marked with Pain. */
 export const draftOn = (d: Data, date: string): Draft | null =>
   d.draft && (d.draft.date === date || anyDone(d.draft)) ? d.draft : null
 
@@ -241,10 +241,12 @@ function easePain(d: Data, date: string): Pick<Data, 'plan' | 'targets' | 'swapp
   let plan = d.plan!
   for (const { item: { ex, low, planned, value, work }, swappedAway } of marks) {
     const from = ex.id
-    const loads = isLoaded(ex) ? [planned, ...work.map(s => s.weight ?? value)] : [planned]
     const key = targetKey(ex, low)
+    // The same exercise may have a target at another rep count, for another place.
+    for (const [k, { reps: _, ...t }] of Object.entries(targets)) if (k !== key && k.startsWith(`${from}@`))
+      targets[k] = { ...t, value: afterPain(ex, t.value), good: 0, hard: 0 }
     targets[key] = {
-      value: afterPain(ex, isHelp(ex) ? Math.max(...loads) : Math.min(...loads)),
+      value: afterPain(ex, planned, work.map(s => (isLoaded(ex) ? s.weight ?? value : s.amount))),
       good: 0, hard: 0, sessions: targets[key]?.sessions ?? 0, last: date,
     }
     if (!plan.days.some(x => has(x, from))) continue
@@ -252,8 +254,11 @@ function easePain(d: Data, date: string): Pick<Data, 'plan' | 'targets' | 'swapp
     const shared = (id: string) => byId[id].avoid.filter(a => ex.avoid.includes(a)).length
     let to: string | undefined
     if (!swappedAway) plan = replaceInPlan(plan, from, (x, index) => {
-      const fit = swapOptions(d.profile!, x.theme, x.items, index, out, date).filter(id => !out.includes(id))
-        .sort((a, b) => shared(a) - shared(b))
+      // It must load fewer of these areas; if none of the place's own does, look in the fill list.
+      const find = (skip: string[]) => swapOptions(d.profile!, x.theme, x.items, index, skip, date)
+        .filter(id => !skip.includes(id) && (!shared(id) || shared(id) < ex.avoid.length)).sort((a, b) => shared(a) - shared(b))
+      const own = find(out)
+      const fit = own.length ? own : find([...out, ...candidates[x.items[index].place]])
       const pick = to && fit.includes(to) ? to : fit[0]
       to ??= pick
       return pick
@@ -280,10 +285,13 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
       || minimum < (i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value))
     return [{ ...i, sets: amounts.length, amounts, weights, reps, value, incomplete, changed: value !== i.planned }]
   })
-  if (!ticked.length) return { error: 'nothingTicked' }
+  const eased = easePain(d, date)
+  if (!ticked.length) {
+    // Stopped before the first set: nothing to log, but the pain still counts. Undo would drop an older session.
+    return painful(d, date).length ? { data: { ...d, ...eased, draft: null, undo: null } } : { error: 'nothingTicked' }
+  }
 
   const p = d.profile!
-  const eased = easePain(d, date)
   const { targets, swappedOut } = eased
   const notices: Notice[] = []
   let plan = eased.plan!
@@ -352,7 +360,7 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
   const date = edited.draft?.date
   if (!date || date >= today || !isDate(date)) return d
   const result = finish(edited, date)
-  if ('error' in result) return d
+  if ('error' in result || result.data.sessions.length === edited.sessions.length) return d
   const session = result.data.sessions.at(-1)!
   const saved = d.sessions.findLast(s => s.date === date)
   if (saved) {

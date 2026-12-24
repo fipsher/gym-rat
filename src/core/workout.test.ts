@@ -598,7 +598,7 @@ test('inserting a past session keeps later results, recordings and a live draft'
 
 const pain = (d: Data, id: string, more: Partial<DraftItem> = {}) => editItem(d, id, { feedback: 'pain', ...more })
 const painNotice = (from: string, to: string) => ({ kind: 'pain' as const, from, to })
-const once = () => fresh(strongClimber, 1)
+const once = (p: Profile = strongClimber) => fresh(p, 1)
 
 test('a painful exercise is replaced in the very next workout', () => {
   const start = once()
@@ -711,4 +711,47 @@ test('pain in a workout that only goes into history leaves the plan alone', () =
   const saved = w.savePastWorkout(start, w.editItem(editor, 0, { done: true, feedback: 'pain' }, past), D)
   expect(saved.sessions).toHaveLength(2)
   expect([saved.plan, saved.targets, saved.swappedOut]).toEqual([start.plan, start.targets, []])
+})
+
+test('stopping before any set is ticked still applies the pain, logs nothing and keeps the mark overnight', () => {
+  const marked = pain(once(), 'bench-press')
+  const tomorrow = addDays(D, 1)
+  expect(w.draftOn(marked, tomorrow)).toBe(marked.draft)
+  const end = done(marked, tomorrow)
+  expect([end.sessions, end.draft, end.undo]).toEqual([[], null, null])
+  expect(end.notices).toEqual([painNotice('bench-press', 'machine-chest-press')])
+  expect(shown(end, tomorrow)).not.toContain('bench-press')
+})
+
+test('a past workout with only a pain mark is not saved', () => {
+  const past = addDays(D, -3)
+  const start = { ...once(), sessions: [{ date: addDays(D, -9), day: 'fullBody' as const, entries: [] }] }
+  expect(w.savePastWorkout(start, w.editItem(w.pastWorkout(start, past, D)!, 0, { feedback: 'pain' }, past), D)).toBe(start)
+})
+
+test.each([0, 2.5, 5, 10, 20])('%s kg of help always rises after pain', value => {
+  const end = done(pain({ ...fresh(), targets: { 'assisted-pull-up@6': at(value) } }, 'assisted-pull-up', { done: true }))
+  expect(end.targets['assisted-pull-up@6'].value).toBeGreaterThan(value)
+})
+
+test('a hold or reps cut short count, but not below the lowest the plan uses', () => {
+  const core = { ...once({ ...strongClimber, focus: ['allRound'] }), targets: { plank: at(60) } }
+  const after = (amount: number) => done(pain(core, 'plank', { work: [{ amount, done: true }, { amount: 60, done: false }] })).targets.plank.value
+  expect([after(60), after(20), after(3)]).toEqual([50, 15, 10])
+})
+
+test('the replacement loads fewer of the painful areas, or comes from the fill list', () => {
+  for (const d of [fresh(), second(), fresh(shapeGlutes), second(fresh(shapeGlutes))]) for (const id of shown(d)) {
+    const n = done(pain(d, id, { done: true })).notices.find(x => x.kind === 'pain')!
+    const { avoid } = byId[id]
+    const shared = byId[n.to].avoid.filter(a => avoid.includes(a)).length
+    expect([id, n.to, n.to !== id && (!shared || shared < avoid.length)]).toEqual([id, n.to, true])
+  }
+  expect(done(pain(second(), 'bicep-curl', { done: true })).notices[0].to).not.toBe('hammer-curl')
+})
+
+test('every rep count of the painful exercise gets lighter', () => {
+  const targets = { 'bench-press@6': at(50, { reps: 8 }), 'bench-press@10': at(40) }
+  const end = done(pain({ ...fresh(), targets }, 'bench-press', { done: true }))
+  expect([end.targets['bench-press@6'].value, end.targets['bench-press@10'].value]).toEqual([45, 35])
 })
