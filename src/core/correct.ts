@@ -69,7 +69,7 @@ export function correctSession(d: Data, index: number, entries: Entry[], today: 
 
 type Event = 'easier' | 'offerHarder' | undefined
 /** What a result said about the exercise itself, before and after the correction. */
-interface Change { at: number; was: Event; now: Event; moved: Moved[]; /** Of a later workout that followed. */ goal?: Goal }
+interface Change { at: number; was: Event; now: Event; moved: Moved[]; /** The plan it was about is gone. */ oldPlan?: true; /** Of a later workout that followed. */ goal?: Goal }
 
 function correctOne(d: Data, index: number, at: number, after: Entry): Data {
   const { targets, sessions, changes } = followTarget(d, index, d.sessions[index].entries[at], after)
@@ -89,7 +89,7 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
   const next = d.sessions.slice(index + 1).flatMap(s => s.entries).find(e => e.goal && keyOf(e) === key)
   const old = before.goal ? was?.target ?? before.goal.target : next?.goal!.target ?? d.targets[key] ?? null
   let target = before.goal ? now?.target ?? before.goal.target : guessTarget(d, session, before, after, old)
-  const changes: Change[] = [{ at: index, was: was?.event, now: now?.event, moved: before.goal?.moved ?? [] }]
+  const changes: Change[] = [{ at: index, was: was?.event, now: now?.event, moved: before.goal?.moved ?? [], oldPlan: before.goal?.oldPlan }]
   if (!before.goal && target === old) return { targets: d.targets, sessions: d.sessions, changes }
   // Up to the first later workout that counted: that one has decided the next weight since.
   let decided = false
@@ -98,10 +98,10 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
     const { date } = d.sessions[i]
     // One that counts only because of a correction has not decided anything by itself.
     decided ||= !!resultFor(d, { ...e, goal: { ...e.goal, ...e.goal.asked } }, date)
-    const goal = rebased(d, i, e, old, target)
+    const goal = rebased(d, i, e, target)
     if (decided) return { ...e, goal: { ...goal, value: e.goal.value, least: e.goal.least } }
     const result = resultFor(d, { ...e, goal }, date)
-    changes.push({ at: i, was: resultFor(d, e, date)?.event, now: result?.event, moved: goal.moved ?? [], goal })
+    changes.push({ at: i, was: resultFor(d, e, date)?.event, now: result?.event, moved: goal.moved ?? [], oldPlan: goal.oldPlan, goal })
     target = result?.target ?? target
     return { ...e, goal }
   }
@@ -121,17 +121,17 @@ function followPlan(d: Data, { id, ...entry }: Entry, changes: Change[]) {
   let { notices } = d
   let plan = d.plan!
   const moves = changes.map(c => c.moved)
-  changes.forEach(({ at, was, now }, n) => {
+  changes.forEach(({ at, was, now, oldPlan }, n) => {
     if (!was || was === now) return
     const others = d.sessions.slice(was === 'easier' ? at + 1 : 0)
     if (eventsOf(others, d, key).includes(was)) return
     notices = notices.filter(x => x.from !== id || x.kind !== was)
     if (was !== 'easier') return
-    if (!hurts(d.profile!, byId[id]) && !d.swappedOut.includes(id)) plan = putBack(plan, id, moves[n])
+    if (!oldPlan && !hurts(d.profile!, byId[id]) && !d.swappedOut.includes(id)) plan = putBack(plan, id, moves[n])
     moves[n] = []
   })
-  changes.forEach(({ at, was, now }, n) => {
-    if (!now || was === now) return
+  changes.forEach(({ at, was, now, oldPlan }, n) => {
+    if (!now || was === now || oldPlan) return
     const next = react({ ...d, plan }, id, now, d.sessions[at].date)
     plan = next.plan
     moves[n] = next.moved
@@ -142,19 +142,19 @@ function followPlan(d: Data, { id, ...entry }: Entry, changes: Change[]) {
 }
 
 /** What a later workout would have asked for, had the target before it been right. */
-function rebased(d: Data, index: number, e: Entry, was: Target | null, now: Target | null): Goal {
+function rebased(d: Data, index: number, e: Entry, target: Target | null): Goal {
   const { learning: _, asked, ...goal } = e.goal!
   const ex = exerciseOf(e)
-  const ask = (target: Target | null) => {
-    const { [keyOf(e)]: _, ...others } = d.targets
-    const { planned, reps, restart } = askedFor({
-      ...d, targets: target ? { ...others, [keyOf(e)]: target } : others, sessions: d.sessions.slice(0, index),
-    }, ex, lowOf(e), goal.high, d.sessions[index].date)
-    return { restart, value: planned, least: reps || (isLoaded(ex) ? CARRY_SECONDS : planned) }
+  const { [keyOf(e)]: _old, ...others } = d.targets
+  const before = { ...d, targets: target ? { ...others, [keyOf(e)]: target } : others, sessions: d.sessions.slice(0, index) }
+  const off = target?.last === goal.target?.last ? goal.off ?? 0 : undefined // counted anew from another workout
+  const { planned, reps, restart } = askedFor(before, ex, lowOf(e), goal.high, d.sessions[index].date, off)
+  // Older versions let people type the reps or seconds they wanted to reach.
+  const typed = !isLoaded(ex) && goal.least !== goal.value
+  return {
+    ...goal, value: planned, least: typed ? goal.least : reps || (isLoaded(ex) ? CARRY_SECONDS : planned), target,
+    asked: asked ?? { value: goal.value, least: goal.least }, ...((restart || (target?.sessions ?? 0) < 3) && { learning: true as const }),
   }
-  const wrong = ask(was), { restart, ...right } = ask(now)
-  const followed = asked || (goal.value === wrong.value && goal.least === wrong.least) // anything else was typed by hand
-  return { ...goal, ...(followed && { ...right, asked: asked ?? { value: goal.value, least: goal.least } }), target: now, ...((restart || (now?.sessions ?? 0) < 3) && { learning: true as const }) }
 }
 
 /** What the results that counted said about the exercise. */

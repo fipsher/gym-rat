@@ -342,8 +342,11 @@ test('a swap caused by a typo goes back whatever the level, but not in a plan ma
   const d = run(push('pull-up', 9), 'pull-up', [sets([3], [3]), 'failed'])
   expect(d.plan!.days[0].items[0].id).not.toBe('pull-up')
   expect(correct(d, 'pull-up', sets([9], [9])).plan!.days[0].items[0].id).toBe('pull-up')
-  const rebuilt = { ...d, plan: { ...d.plan!, extrasSince: addDays(BEFORE, 1) } }
+  const rebuilt = updateProfile(d, { ...strongClimber, experience: 0 }, BEFORE)
+  expect(parseData(JSON.stringify(rebuilt)).ok).toBe(true)
   expect(correct(rebuilt, 'pull-up', sets([9], [9])).plan).toEqual(rebuilt.plan)
+  const typo = updateProfile(run(push('pull-up', 3), 'pull-up', [sets([30], [30]), 'failed']), { ...strongClimber, experience: 3 }, BEFORE)
+  expect(correct(typo, 'pull-up', sets([3], [3])).plan).toEqual(typo.plan)
 })
 
 test('older saves: one lighter set does not lower the next weight', () => {
@@ -413,4 +416,16 @@ test('an offer that exists only because of a wrong correction goes with it', () 
   const wrong = correct(d, id, sets([12], [12]))
   expect(wrong.notices).toHaveLength(1)
   expect(correct(wrong, id, sets([20], [20])).notices).toEqual(d.notices)
+})
+
+test('a later workout keeps the break it was eased for, whatever was logged in between since', () => {
+  const start = oneDay({ targets: { [PUSH]: at(10) } })
+  const LATE = addDays(BEFORE, 20)
+  const world = (first: number) => {
+    const d = done(edit(log(PUSH, sets([first], [first]), undefined, start), PUSH, { work: sets([10], [10]) }, LATE), LATE)
+    return { ...d, sessions: [d.sessions[0], { date: addDays(BEFORE, 10), day: 'fullB' as const, entries: [] }, d.sessions[1]] }
+  }
+  const fixed = correctSession(world(100), 0, [correctEntry(world(100).sessions[0].entries[0], sets([10], [10]))], addDays(LATE, 1))
+  expect(fixed.targets).toEqual(world(10).targets)
+  expect(fixed.targets[PUSH].last).toBe(LATE)
 })
