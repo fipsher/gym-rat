@@ -40,14 +40,19 @@ const lighter = (ex: Exercise, v: number) =>
       : ex.kind === 'W' || ex.kind === 'H' ? stepDown(ex, v)
         : Math.min(stepDown(ex, v), roundDown(ex, v * 0.95))
 
+const ease = (ex: Exercise, value: number, factor: number) =>
+  isHelp(ex) ? roundNearest(ex, value / factor)
+    : Math.min(value, Math.max(limits(ex).low, roundDown(ex, value * factor)))
+
 /** Planned value after time off. A clock that moved backwards gives negative days, which is no break. */
 export function afterBreak(ex: Exercise, value: number, daysOff: number): { value: number; restart: boolean } {
   const factor = daysOff >= 56 ? 0.7 : daysOff >= 28 ? 0.8 : daysOff >= 14 ? 0.9 : 1
   if (factor === 1) return { value, restart: false }
-  const eased = isHelp(ex) ? roundNearest(ex, value / factor)
-    : Math.min(value, Math.max(limits(ex).low, roundDown(ex, value * factor)))
-  return { value: eased, restart: factor === 0.7 }
+  return { value: ease(ex, value, factor), restart: factor === 0.7 }
 }
+
+/** After a Pain mark: 10% lighter, like two weeks off. The lowest weight, reps or hold stays. */
+export const afterPain = (ex: Exercise, value: number): number => ease(ex, value, 0.9)
 
 /** prev.value is the planned value, after any break reduction. */
 export function applyResult(

@@ -14,7 +14,7 @@ export const emptyData = (language: 'en' | 'uk'): Data => ({
 })
 
 const dayName = oneOf(...THEMES, 'A', 'B')
-const workout = some(shape({ place: oneOf(...PLACES), main: bool, id: orNull(exercise), filled: maybe(oneOf(true)), sets: maybe(num) }))
+const workout = some(shape({ place: oneOf(...PLACES), main: bool, id: orNull(exercise), filled: maybe(oneOf(true)), sets: maybe(num), was: maybe(exercise) }))
 
 const dataShape = shape({
   ...common,

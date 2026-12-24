@@ -295,3 +295,23 @@ test('warm-up, equipment step and individual sets survive reload and only checke
   ])
   expect(stored().targets).toEqual({})
 })
+
+test('pain before the first set: the plan says what replaced it, and it can be put back', async () => {
+  const { user } = openApp(climberData())
+  await press(user, /^Bench press/); await press(user, 'Pain')
+  await user.click(screen.getAllByRole('button', { name: /Back to list/ })[0])
+  await press(user, /^Mark .*squat as done/i); await press(user, 'Finish workout')
+  expect(screen.getByText(/You marked Bench press with Pain, so the plan now has /)).toBeTruthy()
+  expect(screen.getByText(/does not give medical advice/)).toBeTruthy()
+  expect(stored().plan!.days[0].items[0]).toMatchObject({ id: 'machine-chest-press', was: 'bench-press' })
+  await press(user, 'Put it back')
+  expect(stored().plan!.days[0].items[0].id).toBe('bench-press')
+  expect([stored().notices, stored().swappedOut]).toEqual([[], []])
+  expect(screen.queryByText(/with Pain/)).toBeNull()
+})
+
+test('the pain notices are in Ukrainian too', () => {
+  const data = climberData({ language: 'uk', notices: [{ kind: 'pain', from: 'squat', to: 'squat' }] })
+  openApp(data)
+  expect(screen.getByText(/ви позначили біль. Вправа лишається в плані/)).toBeTruthy()
+})

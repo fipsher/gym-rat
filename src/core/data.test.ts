@@ -82,3 +82,13 @@ test('mixed working weights must match the logged amounts', () => {
   expect(log([40])).toEqual(invalid)
   expect(parse({ steps: { plank: 5 } })).toEqual(invalid)
 })
+
+test('pain fields round-trip and are checked; saves without them stay valid (fullData)', () => {
+  const ok = {
+    plan: withItem({ was: 'squat' }), notices: [{ kind: 'pain', from: 'squat', to: 'glute-bridge' }],
+    draft: { ...fullData.draft, items: { 0: { done: false, swap: 'dead-bug', hurt: ['romanian-deadlift'] } } },
+  }
+  expect(parse(ok)).toEqual({ ok: true, data: { ...fullData, ...ok } })
+  expect(parse({ plan: withItem({ was: 'made-up' }) })).toEqual(invalid)
+  expect(parse({ draft: { ...fullData.draft, items: { 0: { done: false, hurt: ['made-up'] } } } })).toEqual(invalid)
+})

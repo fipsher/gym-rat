@@ -89,7 +89,7 @@ function suitable(p: Profile, own: string[], fill: string[], taken: (string | nu
 
 /** Puts an exercise in a place, and marks it if it is not one of the place's own. */
 export function fillPlace(item: PlanItem, id: string | undefined): PlanItem {
-  const { filled: _, ...rest } = item
+  const { filled: _, was: _was, ...rest } = item
   return { ...rest, id: id ?? null, ...(id && !candidates[item.place].includes(id) && { filled: true as const }) }
 }
 

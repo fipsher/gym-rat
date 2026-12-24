@@ -51,8 +51,9 @@ export type DayName = Theme | 'A' | 'B'
 /**
  * filled: from the fill list, because nothing in the place's own list was suitable.
  * sets: explicit prescription or the count of a workout begun in version 1.
+ * was: the exercise marked with Pain that this one stands in for, so it can be put back.
  */
-export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number }
+export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number; was?: string }
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
 export type Feedback = 'easy' | 'good' | 'hard' | 'failed' | 'pain'
@@ -71,7 +72,7 @@ export interface Entry {
   id: string; sets: number; reps: number; value: number; feedback?: Feedback
   /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
 export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
-export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string }
+export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string; /** Marked with Pain, then swapped away in this workout. */ hurt?: string[] }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string
@@ -80,7 +81,8 @@ export interface Draft {
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
-export interface Notice { kind: 'easier' | 'offerHarder' | 'rotated' | 'variant'; from: string; to: string }
+/** pain: `to` replaced `from`, or is the same exercise when it only got lighter. */
+export interface Notice { kind: 'easier' | 'offerHarder' | 'rotated' | 'variant' | 'pain'; from: string; to: string }
 
 export interface Data {
   version: 2

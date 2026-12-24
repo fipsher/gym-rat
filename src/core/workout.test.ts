@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { byId } from './catalogue'
+import { byId, exercises } from './catalogue'
 import { emptyData } from './data'
 import { addDays } from './dates'
 import { buildPlan } from './days'
@@ -537,7 +537,7 @@ test('uneven sets use the lowest result, pain never advances a target', () => {
   const work = [{ amount: 8, done: true }, { amount: 7, done: true }]
   const d = done(editItem(fresh(), 'bench-press', { work }))
   expect(d.sessions[0].entries[0]).toMatchObject({ reps: 7, amounts: [8, 7] })
-  expect(done(editItem(fresh(), 'bench-press', { work, feedback: 'pain' })).targets).toEqual({})
+  expect(done(editItem(fresh(), 'bench-press', { work, feedback: 'pain' })).targets).toEqual({ 'bench-press@6': { value: 32.5, good: 0, hard: 0, sessions: 0, last: D } })
 })
 
 test('mixed loads are kept in order without raising the target, warm-up alone is not work', () => {
@@ -594,4 +594,121 @@ test('inserting a past session keeps later results, recordings and a live draft'
   expect(saved.targets).toEqual(d.targets)
   expect(saved.draft).toEqual(d.draft)
   expect(nextDay(saved)).toBe(nextDay(d))
+})
+
+const pain = (d: Data, id: string, more: Partial<DraftItem> = {}) => editItem(d, id, { feedback: 'pain', ...more })
+const painNotice = (from: string, to: string) => ({ kind: 'pain' as const, from, to })
+const once = () => fresh(strongClimber, 1)
+
+test('a painful exercise is replaced in the very next workout', () => {
+  const start = once()
+  expect(shown(start)).toContain('bench-press')
+  const end = done(pain(start, 'bench-press', { done: true }))
+  const next = shown(end, addDays(D, 2))
+  expect(next).not.toContain('bench-press')
+  expect(next).toHaveLength(shown(start).length)
+  // The dumbbell press loads the same shoulder and elbow; the machine only the shoulder.
+  expect(end.notices).toEqual([painNotice('bench-press', 'machine-chest-press')])
+  expect(end.plan!.days[0].items.find(i => i.was)).toMatchObject({ place: 'chest', id: 'machine-chest-press', was: 'bench-press' })
+  expect(end.swappedOut).toEqual(['bench-press'])
+  expect(end.sessions[0].entries[0].feedback).toBe('pain')
+})
+
+test('pain counts when no set of that exercise was ticked, also when a short day would hide it', () => {
+  const end = done(tick(pain(fresh(), 'bench-press'), 'squat'))
+  expect(end.sessions[0].entries.map(e => e.id)).toEqual(['squat'])
+  expect(planned(end, 0)).not.toContain('bench-press')
+  const short = done(tick(setShort(pain(fresh(), 'hanging-knee-raise'), true), 'squat'))
+  expect(planned(short, 0)).not.toContain('hanging-knee-raise')
+})
+
+test('put back returns the painful exercise to its place, lighter', () => {
+  const start: Data = { ...once(), targets: { 'bench-press@6': at(50, { reps: 8, good: 1 }) } }
+  const end = done(pain(start, 'bench-press', { done: true }))
+  expect(w.canPutBack(end, end.notices[0])).toBe(true)
+  const back = w.putBack(end, end.notices[0])
+  expect([back.plan, back.swappedOut, back.notices, back.undo]).toEqual([start.plan, [], [], null])
+  expect(item(back, 'bench-press', addDays(D, 2))).toMatchObject({ planned: 45, reps: 6 })
+})
+
+test('a weight already lowered during the workout is the one that gets lighter', () => {
+  const end = done(pain(fresh(), 'bench-press', { value: 30, done: true }))
+  expect(end.targets['bench-press@6'].value).toBe(25)
+})
+
+test('help from the machine goes up after pain', () => {
+  const start: Data = { ...fresh(), targets: { 'assisted-pull-up@6': at(20) } }
+  const end = done(pain(start, 'assisted-pull-up', { done: true }))
+  expect(end.targets['assisted-pull-up@6'].value).toBeGreaterThan(20)
+})
+
+test('swapped just for the day after pain: stays in the plan, lighter, and says so', () => {
+  const swapped = swapToday(pain(once(), 'bench-press'), 'bench-press', 'incline-push-up')
+  expect(swapped.draft!.items[index(once(), 'bench-press')]).toEqual({ done: false, swap: 'incline-push-up', hurt: ['bench-press'] })
+  const end = done(tick(swapped, 'incline-push-up'))
+  expect(end.plan).toEqual(once().plan)
+  expect([end.notices, end.swappedOut]).toEqual([[painNotice('bench-press', 'bench-press')], []])
+  expect(item(end, 'bench-press', addDays(D, 2)).planned).toBe(32.5)
+  // Choosing it again takes the mark back.
+  expect(swapToday(swapped, 'incline-push-up', 'bench-press').draft!.items[index(once(), 'bench-press')]).toEqual({ done: false })
+})
+
+test('swapped from now on after pain: the choice stands and the old exercise is lighter if it returns', () => {
+  const end = done(tick(swapForGood(pain(fresh(), 'bench-press'), 'bench-press', 'dumbbell-bench-press'), 'dumbbell-bench-press'))
+  expect([planned(end, 0)[0], end.notices, end.swappedOut]).toEqual(['dumbbell-bench-press', [], ['bench-press']])
+  expect(end.targets['bench-press@6'].value).toBe(32.5)
+})
+
+test('no suitable replacement: the exercise stays, lighter', () => {
+  const start = once()
+  const others = exercises.map(e => e.id).filter(id => !planned(start, 0).includes(id))
+  const end = done(pain({ ...start, swappedOut: others }, 'bench-press', { done: true }))
+  expect([end.plan, end.swappedOut]).toEqual([start.plan, others])
+  expect(end.notices).toEqual([painNotice('bench-press', 'bench-press')])
+  expect(end.targets['bench-press@6'].value).toBe(32.5)
+})
+
+test('a replacement never loads an area already marked as painful, whatever hurts', () => {
+  for (const p of [strongClimber, shapeGlutes, { ...strongClimber, pain: ['shoulder' as const] }, { ...shapeGlutes, pain: ['knee' as const] }]) {
+    for (const day of [fresh(p), second(fresh(p))]) for (const id of shown(day)) {
+      const end = done(pain(day, id, { done: true }))
+      for (const x of end.plan!.days) {
+        const ids = x.items.flatMap(i => i.id ?? [])
+        expect(ids).not.toContain(id)
+        expect(new Set(ids).size).toBe(ids.length)
+        expect(ids.filter(i => byId[i].avoid.some(a => p.pain.includes(a)))).toEqual([])
+      }
+    }
+  }
+})
+
+test('two painful exercises do not replace each other, and the replacement can hurt too', () => {
+  const end = done(pain(pain(once(), 'bench-press', { done: true }), 'squat', { done: true }))
+  expect(planned(end, 0)).not.toEqual(expect.arrayContaining(['bench-press']))
+  expect(planned(end, 0)).not.toEqual(expect.arrayContaining(['squat']))
+  const date = addDays(D, 2)
+  const first = done(pain(once(), 'bench-press', { done: true }))
+  const again = done(editItem(first, 'machine-chest-press', { done: true, feedback: 'pain' }, date), date)
+  expect(again.notices).toHaveLength(1)
+  expect(again.notices[0].from).toBe('machine-chest-press')
+  expect(shown(again, addDays(D, 4))).not.toEqual(expect.arrayContaining(['bench-press']))
+})
+
+test('undo takes the pain change back, and a manual swap ends the offer to put it back', () => {
+  const start = pain(once(), 'bench-press', { done: true })
+  const end = done(start)
+  const undone = undoFinish(end)
+  expect([undone.plan, undone.targets, undone.swappedOut, undone.notices]).toEqual([start.plan, {}, [], []])
+  const date = addDays(D, 2)
+  const own = w.swapForGood(end, index(end, 'machine-chest-press', date), 'incline-push-up', date)
+  expect(w.canPutBack(own, end.notices[0])).toBe(false)
+})
+
+test('pain in a workout that only goes into history leaves the plan alone', () => {
+  const past = addDays(D, -3)
+  const start: Data = { ...once(), sessions: [{ date: addDays(D, -1), day: 'fullBody', entries: [] }] }
+  const editor = w.pastWorkout(start, past, D)!
+  const saved = w.savePastWorkout(start, w.editItem(editor, 0, { done: true, feedback: 'pain' }, past), D)
+  expect(saved.sessions).toHaveLength(2)
+  expect([saved.plan, saved.targets, saved.swappedOut]).toEqual([start.plan, start.targets, []])
 })

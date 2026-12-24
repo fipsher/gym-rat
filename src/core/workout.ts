@@ -2,7 +2,7 @@ import { byId, exercises } from './catalogue'
 import { ageOn, daysBetween, isDate } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
 import { CARRY_SECONDS, isLoaded, isHelp, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
-import { afterBreak, applyResult, easierOf, harderOf, variantOf } from './progress'
+import { afterBreak, afterPain, applyResult, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
 import { extrasDue, hurts, isEligible } from './select'
@@ -104,9 +104,9 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
 
 /** Past midnight the numbers stay as they were shown; a workout left for longer is worked out again. */
 export function todaysWorkout(d: Data, date: string): View {
-  const draft = current(d, date)
-  return view(d, draft, daysBetween(draft.date, date) === 1 ? draft.date : date)
+  return viewOn(d, current(d, date), date)
 }
+const viewOn = (d: Data, draft: Draft, date: string) => view(d, draft, daysBetween(draft.date, date) === 1 ? draft.date : date)
 /** A later day assumes that training goes on until then, so it shows only a break there has already been. */
 export const previewWorkout = (d: Data, day: number, date: string, today: string) => view(d, newDraft(d, day, date), date, today)
 
@@ -177,34 +177,92 @@ export function swapChoices(d: Data, index: number, date: string): { suggested: 
   return { suggested: [...ranked, ...more].slice(0, 3), all: exercises.map(e => e.id).filter(free) }
 }
 
+/** A swap clears the item, but not the fact that `leaving` hurt. Choosing an exercise again takes its mark back. */
+const hurtBefore = (item: DraftItem | undefined, leaving: string | null, to: string): Pick<DraftItem, 'hurt'> => {
+  const hurt = [...new Set([...(item?.hurt ?? []), ...(item?.feedback === 'pain' && leaving ? [leaving] : [])])].filter(id => id !== to)
+  return hurt.length ? { hurt } : {}
+}
+
 export const swapToday = (d: Data, index: number, id: string, date: string): Data =>
   edit(d, date, draft => ({
-    ...draft, items: { ...draft.items, [index]: { done: false, ...(id === draft.workout[index].id ? {} : { swap: id }) } },
+    ...draft, items: { ...draft.items, [index]: {
+      done: false, ...(id === draft.workout[index].id ? {} : { swap: id }), ...hurtBefore(draft.items[index], shownItems(draft)[index].id, id),
+    } },
   }))
 
 const put = (items: PlanItem[], index: number, id: string) => items.map((x, i) => (i === index ? fillPlace(x, id) : x))
 
 /** Changes the workout in progress and, if its day is still in the plan, that day. */
 export function swapForGood(d: Data, index: number, id: string, date: string): Data {
-  const { day, workout } = current(d, date)
+  const now = current(d, date)
+  const { day, workout } = now
   const { place, id: old } = workout[index]
+  const hurt = hurtBefore(now.items[index], shownItems(now)[index].id, id)
   return {
-    ...edit(d, date, draft => ({ ...draft, workout: put(draft.workout, index, id), items: { ...draft.items, [index]: { done: false } } })),
+    ...edit(d, date, draft => ({ ...draft, workout: put(draft.workout, index, id), items: { ...draft.items, [index]: { done: false, ...hurt } } })),
     plan: { ...d.plan!, days: d.plan!.days.map(x => (x.theme === day && x.items[index]?.place === place && x.items[index].id === old ? { ...x, items: put(x.items, index, id) } : x)) },
     swappedOut: [...d.swappedOut.filter(x => x !== id && x !== old), ...(old && old !== id ? [old] : [])],
   }
 }
 
 /** Puts another exercise in place of `from` wherever the plan has it; `pick` chooses it per place. */
-const replaceInPlan = (plan: Plan, from: string, pick: (day: TrainingDay, index: number) => string | undefined): Plan => ({
+const replaceInPlan = (plan: Plan, from: string, pick: (day: TrainingDay, index: number) => string | undefined, hurt = false): Plan => ({
   ...plan,
   days: plan.days.map(day => {
     const index = day.items.findIndex(i => i.id === from)
     const to = index < 0 ? undefined : pick(day, index)
-    return to ? { ...day, items: put(day.items, index, to) } : day
+    if (!to) return day
+    const items = put(day.items, index, to)
+    return { ...day, items: hurt ? items.map((x, i) => (i === index ? { ...x, was: from } : x)) : items }
   }),
 })
 const has = (day: TrainingDay, id: string) => day.items.some(i => i.id === id)
+
+/** Exercises marked with Pain in this workout, ticked or not, with the numbers they were planned at. */
+function painful(d: Data, date: string): { item: Item; swappedAway: boolean }[] {
+  const draft = { ...current(d, date), short: false }
+  const marked = viewOn(d, draft, date).items.filter(i => i.feedback === 'pain').map(item => ({ item, swappedAway: false }))
+  const left = Object.entries(draft.items).flatMap(([index, x]) => (x?.hurt ?? []).flatMap(id =>
+    viewOn(d, { ...draft, items: { [index]: { done: false, swap: id } } }, date).items.filter(i => i.index === +index)
+      .map(item => ({ item, swappedAway: true }))))
+  return [...marked, ...left.filter(x => !marked.some(m => m.item.ex.id === x.item.ex.id))]
+}
+
+/**
+ * A painful exercise makes way for the suitable one that loads the fewest of the same areas, and is lighter if it returns.
+ * It stays, only lighter, if nothing else fits or the person swapped it just for the day.
+ */
+function easePain(d: Data, date: string): Pick<Data, 'plan' | 'targets' | 'swappedOut' | 'notices'> {
+  const marks = painful(d, date)
+  const ids = marks.map(m => m.item.ex.id)
+  const targets = { ...d.targets }
+  const swappedOut = [...d.swappedOut]
+  const notices = d.notices.filter(n => !ids.includes(n.from) && !ids.includes(n.to))
+  let plan = d.plan!
+  for (const { item: { ex, low, planned, value, work }, swappedAway } of marks) {
+    const from = ex.id
+    const loads = isLoaded(ex) ? [planned, ...work.map(s => s.weight ?? value)] : [planned]
+    const key = targetKey(ex, low)
+    targets[key] = {
+      value: afterPain(ex, isHelp(ex) ? Math.max(...loads) : Math.min(...loads)),
+      good: 0, hard: 0, sessions: targets[key]?.sessions ?? 0, last: date,
+    }
+    if (!plan.days.some(x => has(x, from))) continue
+    const out = [...swappedOut, ...ids]
+    const shared = (id: string) => byId[id].avoid.filter(a => ex.avoid.includes(a)).length
+    let to: string | undefined
+    if (!swappedAway) plan = replaceInPlan(plan, from, (x, index) => {
+      const fit = swapOptions(d.profile!, x.theme, x.items, index, out, date).filter(id => !out.includes(id))
+        .sort((a, b) => shared(a) - shared(b))
+      const pick = to && fit.includes(to) ? to : fit[0]
+      to ??= pick
+      return pick
+    }, true)
+    if (to && !swappedOut.includes(from)) swappedOut.push(from)
+    notices.push({ kind: 'pain', from, to: to ?? from })
+  }
+  return { plan, targets, swappedOut, notices }
+}
 
 export function finish(d: Data, date: string): { data: Data } | { error: 'nothingTicked' } {
   const { day, items } = todaysWorkout(d, date)
@@ -225,17 +283,18 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   if (!ticked.length) return { error: 'nothingTicked' }
 
   const p = d.profile!
-  const targets = { ...d.targets }
+  const eased = easePain(d, date)
+  const { targets, swappedOut } = eased
   const notices: Notice[] = []
-  let plan = d.plan!
+  let plan = eased.plan!
   for (const i of ticked) {
     // Keep the previous target if a set was missed, stopped for pain or cut short.
     if (i.feedback === 'pain' || (i.incomplete && i.feedback !== 'failed' && i.feedback !== 'hard')) continue
     const key = targetKey(i.ex, i.low)
     const old = targets[key]
-    const eased = !old || old.value !== i.planned
+    const reduced = !old || old.value !== i.planned
     const { target, event } = applyResult(i.ex, {
-      value: i.planned, last: date, good: eased ? 0 : old.good, hard: eased ? 0 : old.hard,
+      value: i.planned, last: date, good: reduced ? 0 : old.good, hard: reduced ? 0 : old.hard,
       sessions: i.learning && (old?.sessions ?? 0) >= 3 ? 0 : old?.sessions ?? 0,
     }, i, { date, goodsNeeded: ageOn(p.birthday, date) >= 50 ? 3 : 2, range: i.high > i.low ? { low: i.low, high: i.high } : null })
     targets[key] = target
@@ -243,14 +302,14 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
     const from = i.ex.id
     if (event === 'easier') plan = replaceInPlan(plan, from, (x, index) => {
       const wanted = easierOf[from]
-      const fits = !has(x, wanted) && !d.swappedOut.includes(wanted) && isEligible(p, wanted, date)
-      const to = fits ? wanted : swapOptions(p, x.theme, x.items, index, d.swappedOut, date)[0]
+      const fits = !has(x, wanted) && !swappedOut.includes(wanted) && isEligible(p, wanted, date)
+      const to = fits ? wanted : swapOptions(p, x.theme, x.items, index, swappedOut, date)[0]
       if (to && !notices.some(n => n.from === from)) notices.push({ kind: 'easier', from, to })
       return to
     })
     if (event === 'offerHarder') {
       const to = harderOf[from]
-      const free = plan.days.some(x => has(x, from) && !has(x, to))
+      const free = plan.days.some(x => has(x, from) && !has(x, to)) && !plan.days.some(x => x.items.some(i => i.was === to))
       if (free && !byId[to].avoid.some(a => p.pain.includes(a))) notices.push({ kind: 'offerHarder', from, to })
     }
   }
@@ -258,8 +317,8 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const { undo: _, ...before } = d
   return {
     data: {
-      ...d, plan, targets, draft: null, undo: before,
-      notices: [...d.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
+      ...d, plan, targets, swappedOut, draft: null, undo: before,
+      notices: [...eased.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
         entries: ticked.map(({ ex, sets, reps, low, high, value, feedback, amounts, weights, warmWeights }) =>
@@ -313,9 +372,9 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
 /** Takes back only what finishing changed, so calendar or measurement edits made since then stay. */
 export function undoFinish(d: Data): Data {
   if (!d.undo) return d
-  const { plan, targets, draft, notices } = d.undo
+  const { plan, targets, draft, notices, swappedOut } = d.undo
   // Only finish adds sessions; dropping the newest keeps recordings attached to older ones since.
-  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, undo: null }
+  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, swappedOut: d.swappedOut.filter(id => swappedOut.includes(id)), undo: null }
 }
 
 const rebuild = (d: Data, date: string): Data => ({
@@ -343,6 +402,15 @@ export function saveWeek(d: Data, days: WeekDays, from: string, today: string): 
 
 export const dismissNotice = (d: Data, n: Notice): Data =>
   ({ ...d, notices: d.notices.filter(x => x.from !== n.from || x.kind !== n.kind) })
+
+/** Whether the plan still has a stand-in for this painful exercise. */
+export const canPutBack = (d: Data, n: Notice): boolean => d.plan!.days.some(x => x.items.some(i => i.was === n.from))
+
+/** The person decides: a painful exercise returns to its places, with the lighter target it already has. */
+export const putBack = (d: Data, n: Notice): Data => ({
+  ...dismissNotice(d, n), undo: null, draft: noneTicked(d), swappedOut: d.swappedOut.filter(id => id !== n.from),
+  plan: { ...d.plan!, days: d.plan!.days.map(x => (has(x, n.from) ? x : { ...x, items: x.items.map(i => (i.was === n.from ? fillPlace(i, n.from) : i)) })) },
+})
 
 export const acceptHarder = (d: Data, n: Notice): Data => ({
   ...dismissNotice(d, n), undo: null, swappedOut: d.swappedOut.filter(id => id !== n.to),
