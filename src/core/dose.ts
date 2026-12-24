@@ -1,5 +1,5 @@
 import { rawFirstWeight } from './select'
-import type { Exercise, PlanItem, Profile, Tag, Target } from './types'
+import type { DayName, Exercise, PlanItem, Profile, Tag, Target, WorkSet } from './types'
 
 /** Default farmer-carry duration. Only its weight progresses. */
 export const CARRY_SECONDS = 30
@@ -8,8 +8,22 @@ export const isLoaded = (ex: Exercise) => ex.kind === 'B' || ex.kind === 'D' || 
 /** The number is help in kg, so less is harder. */
 export const isHelp = (ex: Exercise) => ex.id === 'assisted-pull-up'
 
+/** What the history keeps of the sets that were done. */
+export function logged(ex: Exercise, work: WorkSet[], planned: { reps: number; value: number }) {
+  const amounts = work.map(s => s.amount)
+  const minimum = Math.min(...amounts)
+  const loads = work.map(s => s.weight ?? planned.value)
+  const weights = isLoaded(ex) && loads.some(w => w !== loads[0]) ? loads : undefined
+  // A mixed session is logged in full. Don't prescribe a heavier load based on one top set.
+  const value = !isLoaded(ex) ? minimum : isHelp(ex) ? Math.max(...loads) : Math.min(...loads)
+  return { sets: work.length, amounts, weights, reps: planned.reps ? minimum : 0, value }
+}
+
 export const setsFor = (p: Profile, item: PlanItem, ex: Exercise): number =>
   item.sets ?? (item.main || ex.tags.some(t => (p.focus as Tag[]).includes(t)) ? 3 : 2)
+
+/** Day types that keep the rep ranges they were trained with before the full-body plans. */
+export const isLegacy = (day: DayName) => ['A', 'B', 'chestShouldersArms', 'backLegs', 'legsGlutes'].includes(day)
 
 export function repsFor(p: Profile, main: boolean, ex: Exercise, legacy = false): number {
   if (!isLoaded(ex) || ex.id === 'farmer-carry') return 0

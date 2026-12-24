@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { byId } from '../core/catalogue'
+import { correctEntry, correctSession, savedItem } from '../core/correct'
 import { ACTIVITIES } from '../core/data'
 import { addDays, weekday } from '../core/dates'
 import { gripDay } from '../core/days'
 import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
-import type { Data, Session } from '../core/types'
+import type { Data, Entry, Session } from '../core/types'
 import { draftOn, editItem, historyOnly, pastWorkout, savePastWorkout, previewWorkout, saveWeek, todaysWorkout } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -28,6 +29,7 @@ export function Calendar() {
   const [message, setMessage] = useState('')
   const [editor, setEditor] = useState<{ base: Data; initial: Data } | null>(null)
   const [lastEdit, setLastEdit] = useState<{ date: string; before: Data; after: Data } | null>(null)
+  const [fixing, setFixing] = useState<{ base: Data; index: number } | null>(null)
   const day = (d: string) => format(d, 'day')
   const select = (d: string) => { setSel(d); setShowList(false) }
 
@@ -53,6 +55,15 @@ export function Calendar() {
       setLastEdit({ date: sel, before: data, after })
       setEditor(null)
     }} />
+
+  if (fixing?.base === data) return <Corrector index={fixing.index} onCancel={() => setFixing(null)} onSave={entries => {
+    const after = correctSession(data, fixing.index, entries, today)
+    if (after !== data) {
+      update(d => d === data ? after : d)
+      setLastEdit({ date: sel, before: data, after })
+    }
+    setFixing(null)
+  }} />
 
   const pick = (d: string) => {
     setMessage('')
@@ -123,7 +134,10 @@ export function Calendar() {
       {past && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>
         {done.length ? t.calendar.addMissed : t.calendar.logPast}
       </button>}
-      {done.map((s, i) => <Preview key={i} items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />)}
+      {done.map((s, i) => <div key={i}>
+        <Preview items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />
+        {s.entries.some(e => e.sets) && <button type="button" className="quiet" onClick={() => setFixing({ base: data, index: data.sessions.indexOf(s) })}>{t.calendar.correct}</button>}
+      </div>)}
       {upcoming && <>
         <button type="button" className="quiet" aria-expanded={showList} onClick={() => setShowList(!showList)}>{showList ? t.calendar.hideExercises : t.calendar.showExercises}</button>
         {showList && <Preview items={upcoming.items} />}
@@ -167,6 +181,33 @@ function PastEditor({ initial, date, onCancel, onSave }: {
       {open === i.index && <SetTable item={i} onEdit={patch => setEdited(d => editItem(d, i.index, patch, date))} />}
     </div>)}
     <button type="button" className="main" disabled={!selected} onClick={() => onSave(edited)}>{t.save}</button>
+  </main>
+}
+
+/** Fixes the numbers of a saved workout; which exercises and sets were done stays. */
+function Corrector({ index, onCancel, onSave }: { index: number; onCancel(): void; onSave(entries: Entry[]): void }) {
+  const { t, date: format } = useT()
+  const { data } = useData()
+  const session = data.sessions[index]
+  const [entries, setEntries] = useState(session.entries)
+  const [open, setOpen] = useState<number | null>(null)
+  return <main className="page" key="correct" onPointerDownCapture={e => {
+    if (e.target instanceof Element && e.target.closest('button')) leaveField()
+  }}>
+    <button type="button" className="back" onClick={onCancel}><span aria-hidden>‹ </span>{t.cancel}</button>
+    <Heading>{format(session.date, 'record')}</Heading>
+    <h2>{t.calendar.correct}</h2>
+    <p>{t.calendar.correctText}</p>
+    {entries.map((entry, i) => {
+      if (!entry.sets) return null
+      const item = savedItem(data, entry)
+      return <div key={i}>
+        <Row item={item} onOpen={() => setOpen(open === i ? null : i)} />
+        {open === i && <SetTable saved item={item} onEdit={({ work }) => work &&
+          setEntries(all => all.map((x, j) => j === i ? correctEntry(x, work) : x))} />}
+      </div>
+    })}
+    <button type="button" className="main" onClick={() => onSave(entries)}>{t.save}</button>
   </main>
 }
 

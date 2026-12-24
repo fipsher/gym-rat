@@ -210,7 +210,7 @@ a.quiet { text-decoration: none; }
 .set-table { width: 100%; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .set-table th, .set-table td { padding: 5px; text-align: center; }
 .set-table th:first-child { width: 31%; padding-left: 14px; text-align: left; }
-.set-table th:last-child { width: 20%; }
+.set-table:not(.saved) th:last-child { width: 20%; }
 .set-table thead th { height: 42px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .set-table tbody :is(th,td) { border-top: 1px solid var(--row); height: 62px; font-weight: 600; }
 .set-table tbody th { font-size: 14px; }

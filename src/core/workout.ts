@@ -1,7 +1,7 @@
 import { byId, exercises } from './catalogue'
 import { ageOn, daysBetween, isDate } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
-import { CARRY_SECONDS, isLoaded, isHelp, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
+import { CARRY_SECONDS, isLegacy, isLoaded, isHelp, logged, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
 import { afterBreak, applyResult, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
@@ -65,7 +65,7 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
   const recent = d.sessions.slice(-ramp)
   const starting = (day === 'fullA' || day === 'fullB') && (recent.length < ramp ||
     recent.some((s, i) => daysBetween(s.date, recent[i + 1]?.date ?? breakDate) >= 28))
-  const legacy = day === 'A' || day === 'B' || day === 'chestShouldersArms' || day === 'backLegs' || day === 'legsGlutes'
+  const legacy = isLegacy(day)
   for (const [index, place] of shown.entries()) {
     const edit = draft.items[index]
     if (!place.id || (++before > 4 && draft.short && !started(edit))) continue
@@ -210,17 +210,11 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const { day, items } = todaysWorkout(d, date)
   const ticked = items.flatMap(i => {
     const completed = i.work.filter(s => s.done)
-    const amounts = completed.map(s => s.amount)
-    if (!amounts.length) return []
-    const minimum = Math.min(...amounts)
-    const reps = i.reps ? minimum : 0
-    const loads = completed.map(s => s.weight ?? i.value)
-    const weights = isLoaded(i.ex) && loads.some(w => w !== loads[0]) ? loads : undefined
-    // A mixed session is logged in full. Don't prescribe a heavier load based on one top set.
-    const value = !isLoaded(i.ex) ? minimum : isHelp(i.ex) ? Math.max(...loads) : Math.min(...loads)
-    const incomplete = !!weights || amounts.length < i.prescribed || !i.done
-      || minimum < (i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value))
-    return [{ ...i, sets: amounts.length, amounts, weights, reps, value, incomplete, changed: value !== i.planned }]
+    if (!completed.length) return []
+    const log = logged(i.ex, completed, i)
+    const incomplete = !!log.weights || log.sets < i.prescribed || !i.done
+      || Math.min(...log.amounts) < (i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value))
+    return [{ ...i, ...log, incomplete, changed: log.value !== i.planned }]
   })
   if (!ticked.length) return { error: 'nothingTicked' }
 
