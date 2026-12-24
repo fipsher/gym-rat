@@ -98,7 +98,8 @@ export function GarminMonth() {
     if (fetched.has(month)) return
     fetched.add(month)
     void fetchRange(month, shown)
-  }, [month, !!store]) // once per month and connection
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per month and connection
+  }, [month, !!store])
 
   const summary = useSummary()
   if (!store) return null

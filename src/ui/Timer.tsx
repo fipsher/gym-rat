@@ -55,7 +55,8 @@ export function Timer({ seconds: initial, title, autoStart, onClose }: { seconds
     if (at.phase === 'done') { signal(1320, 0.8, 600); setStart(null); setFinished(true) }
     else if (at.phase === 'hold' && at.left === seconds) signal(1320, 0.5, 300)
     else if (at.phase === 'prep' || at.left <= 3) signal(880, 0.12, 80)
-  }, [key]) // once per second shown
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per second shown
+  }, [key])
 
   const go = () => { wakeAudio(); const time = Date.now(); setNow(time); setStart(time); setFinished(false) }
   const adjust = (by: number) => { setSeconds(Math.max(STEP, seconds + by)); setFinished(false) }
