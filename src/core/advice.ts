@@ -107,9 +107,12 @@ function placeFor(d: Data, day: TrainingDay, index: number, c: Change): { proble
   return { place: { ...(swapped ? fillPlace(old, to) : old), id: to, ...(c.sets !== undefined && { sets: c.sets }) } }
 }
 
-function newTarget({ low, high }: Planned, next: { value: number; reps: number }, old: Target | undefined, date: string): Target {
+function newTarget(d: Data, key: string, { ex, low, high }: Planned, next: { value: number; reps: number }, date: string): Target {
+  const old = d.targets[key]
+  // Done before only at other rep counts: a break since then still asks for a careful start.
+  const last = old?.last ?? Object.entries(d.targets).filter(([k]) => k.startsWith(`${ex.id}@`)).map(([, t]) => t.last).sort().at(-1) ?? date
   return {
-    value: next.value, good: 0, hard: 0, sessions: old?.sessions ?? 0, last: old?.last ?? date, advised: date, ...(high > low && { reps: next.reps }),
+    value: next.value, good: 0, hard: 0, sessions: old?.sessions ?? 0, last, advised: date, ...(high > low && { reps: next.reps }),
   }
 }
 
@@ -143,7 +146,7 @@ function applyChange(d: Data, set: ReadonlySet<string>, c: Change, date: string)
     before: { id: c.exercise, sets: was.sets, reps: was.reps, value: was.value },
     after: { id: place.id, sets: now.sets, ...next },
     data: {
-      ...d, targets: moved ? { ...d.targets, [key]: newTarget(now, next, d.targets[key], date) } : d.targets,
+      ...d, targets: moved ? { ...d.targets, [key]: newTarget(d, key, now, next, date) } : d.targets,
       plan: { ...d.plan!, days: d.plan!.days.map(x => (x === day ? { ...x, items: x.items.map((i, n) => (n === index ? place : i)) } : x)) },
     },
   }

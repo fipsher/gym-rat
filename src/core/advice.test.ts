@@ -185,6 +185,16 @@ describe('advice next to what the app already does', () => {
     const saved = savePastWorkout(d, editItem(edited, BENCH, { done: true }, yesterday), D)
     expect(saved.sessions).toHaveLength(1)
     expect(target(saved)).toMatchObject({ value: 35 })
+    const fixed = correctSession(saved, 0, saved.sessions[0].entries.map(e => correctEntry(e, [{ amount: 4, weight: 30, done: true }])), D)
+    expect(fixed.sessions[0].entries[0].value).toBe(30)
+    expect(target(fixed)).toEqual(target(saved))
+  })
+  test('logging a day after the advice counts for it', () => {
+    const d = apply(base(), heavier), later = addDays(D, 1)
+    const edited = pastWorkout(d, later, addDays(D, 2))!
+    const saved = savePastWorkout(d, editItem(edited, BENCH, { done: true }, later), addDays(D, 2))
+    expect(target(saved)).toMatchObject({ value: 45, reps: 7 })
+    expect(target(saved).advised).toBeUndefined()
   })
   test('a careful start after a long break stays, at the advised weight', () => {
     const d: Data = {
@@ -195,6 +205,9 @@ describe('advice next to what the app already does', () => {
     const data = apply(d, { gymRat: 1, changes: [{ day: 'chest', exercise: BENCH, weight: 45, reps: 7 }] })
     expect(item(data, BENCH)).toMatchObject({ value: 45, sets: 2, reps: 7 })
     expect(item(data, BENCH, addDays(D, 20)).value).toBe(40) // another break counts again
+    const other = { ...d, targets: { [`${BENCH}@10`]: at(55, { last: addDays(D, -70) }) } }
+    expect(item(other, BENCH).sets).toBe(2)
+    expect(item(apply(other, { gymRat: 1, changes: [{ day: 'chest', exercise: BENCH, weight: item(other, BENCH).value + 2.5 }] }), BENCH).sets).toBe(2)
   })
   test('a weight shared by two days is named', () => {
     const d: Data = { ...fresh(), plan: { ...fresh().plan!, days: fresh().plan!.days.map(x => ({ ...x, items: fresh().plan!.days[0].items })) } }
