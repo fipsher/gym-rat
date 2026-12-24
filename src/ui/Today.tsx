@@ -4,7 +4,7 @@ import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import type { Data } from '../core/types'
 import {
-  canPutBack, putBack, equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
+  canPutBack, returnPainful, equipmentStep, upgradeSplit, acceptHarder, acceptVariant, dayMuscles, dismissNotice, draftOn, editItem, finish, offerVariants, previewWorkout, rotateIfDue, setShort, swapChoices, swapForGood, swapToday, todaysWorkout, undoFinish, type Item,
 } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
@@ -117,7 +117,9 @@ export function Today() {
   </main>
 }
 
-export function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): void }) {
+export function Row({ item, onOpen, onTick }: {
+  item: Pick<Item, 'ex' | 'done' | 'work' | 'sets' | 'reps' | 'value'>; onOpen(): void; /** Missing for a saved workout. */ onTick?(): void
+}) {
   const { t, ex } = useT()
   const dose = useDose()
   const { name } = ex(item.ex.id)
@@ -128,7 +130,7 @@ export function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTi
         {!item.done && item.work.some(s => s.done) && <small> · {item.work.filter(s => s.done).length}/{item.sets}</small>}<span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value, item.work.map(s => s.amount), item.work.map(s => s.weight ?? item.value))}</span></span>
       <span className="arrow" aria-hidden>›</span>
     </button>
-    <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>
+    {onTick && <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>}
   </div>
 }
 
@@ -179,7 +181,7 @@ function Notices() {
       const [from, to] = [ex(n.from).name, ex(n.to).name]
       const dismiss = () => update(d => dismissNotice(d, n))
       if (n.kind === 'pain') return n.from === n.to ? ask(`pain-${n.from}`, t.today.painLighter(from), [t.today.ok, dismiss], undefined, t.setup.painNotice)
-        : ask(`pain-${n.from}`, t.today.painSwapped(from, to), [t.today.ok, dismiss], [t.today.putBack, () => update(d => putBack(d, n))], t.setup.painNotice)
+        : ask(`pain-${n.from}`, t.today.painSwapped(from, to), [t.today.ok, dismiss], [t.today.putBack, () => update(d => returnPainful(d, n))], t.setup.painNotice)
       return n.kind === 'easier' ? ask(n.from, t.today.easier(from, to), [t.today.ok, dismiss])
         : n.kind === 'variant' ? ask(`variant-${n.from}`, t.today.variant(from, to), [t.today.switchTo, () => update(d => acceptVariant(d, n))], [t.today.keep, dismiss])
         : ask(n.from, t.today.offerHarder(from, to), [t.today.tryIt, () => update(d => acceptHarder(d, n))], [t.today.notNow, dismiss])

@@ -17,7 +17,9 @@ Needs Node 22.
 ```sh
 npm ci
 npm run dev      # development
+npm run lint     # code rules
 npm test         # tests
+npm run e2e      # browser tests; first run: npx playwright install chromium
 npm run build    # production files in dist/
 npm run preview  # serve dist/, including offline support
 ```

@@ -4,7 +4,11 @@ import type { DraftItem, Exercise, WorkSet } from '../core/types'
 import type { Item } from '../core/workout'
 import { useT } from '../i18n'
 
-type Props = { item: Item; onStep?(step?: number): void; onEdit(p: Partial<DraftItem>): void }
+type Props = {
+  item: Pick<Item, 'ex' | 'value' | 'work' | 'warmWeights' | 'warmUp' | 'reps' | 'low' | 'high'>
+  /** Sets of a saved workout: only their numbers can change. */ saved?: boolean
+  onStep?(step?: number): void; onEdit(p: Partial<DraftItem>): void
+}
 
 function WeightCell({ ex, value, name, change }: { ex: Exercise; value: number; name: string; change(n: number): void }) {
   const { t, num } = useT()
@@ -56,7 +60,7 @@ function StepPicker({ step, onStep }: { step?: number; onStep: NonNullable<Props
   </div>
 }
 
-export function SetTable({ item, onStep, onEdit }: Props) {
+export function SetTable({ item, saved, onStep, onEdit }: Props) {
   const { t, num, plural } = useT()
   const label = t.exercise
   const { ex, value, work, warmWeights, warmUp } = item
@@ -70,14 +74,14 @@ export function SetTable({ item, onStep, onEdit }: Props) {
     onEdit({ work: work.map((s, j) => i === j ? { ...s, ...patch } : s) })
   const last = work[work.length - 1]
   return <>
-    <div className="set-summary">
+    {!saved && <div className="set-summary">
       <span>{label.target} {work.length} × {range} {plural(counted ? 'reps' : 'seconds', target)}{ex.eachSide && ', ' + label.each}</span>
       <b>{work.filter(s => s.done).length} {label.of} {work.length} {plural('sets', work.length)}</b>
-    </div>
+    </div>}
     {note && <p className="muted">{note}</p>}
     <div className="set-card">
-      <table className="set-table" aria-label={label.set}>
-        <thead><tr><th>{label.set}</th>{loaded && <th>{t.kg}</th>}<th>{counted ? t.repsShort : t.secondsShort}</th><th>{label.checked}</th></tr></thead>
+      <table className={saved ? 'set-table saved' : 'set-table'} aria-label={label.set}>
+        <thead><tr><th>{label.set}</th>{loaded && <th>{t.kg}</th>}<th>{counted ? t.repsShort : t.secondsShort}</th>{!saved && <th>{label.checked}</th>}</tr></thead>
         <tbody>
           {warmUp.map((w, i) => <tr key={w.weight} className="warm">
             <th scope="row">{label.warm} {i + 1}</th><td>{num(w.weight)}</td><td>{num(w.reps)}</td>
@@ -100,17 +104,17 @@ export function SetTable({ item, onStep, onEdit }: Props) {
                 if (Number.isInteger(amount) && amount > 0 && amount <= 999) update(i, { amount })
                 else e.target.value = String(s.amount)
               }} /></td>
-            <td><label><input type="checkbox" aria-label={name} checked={s.done}
-              onChange={e => update(i, { done: e.target.checked, ...(loaded && { weight: s.weight ?? value }) })} /></label></td>
+            {!saved && <td><label><input type="checkbox" aria-label={name} checked={s.done}
+              onChange={e => update(i, { done: e.target.checked, ...(loaded && { weight: s.weight ?? value }) })} /></label></td>}
           </tr>
         })}</tbody>
       </table>
-      <div className="set-actions">
+      {!saved && <div className="set-actions">
         <button type="button" disabled={work.length >= 20}
           onClick={() => onEdit({ work: [...work, { ...last, done: false }] })}>＋ {label.addSet}</button>
         <button type="button" disabled={work.length === 1 || last.done} aria-label={label.removeSet}
           onClick={() => onEdit({ work: work.slice(0, -1) })}>− {label.remove}</button>
-      </div>
+      </div>}
       {loaded && onStep && <StepPicker step={ex.step} onStep={onStep} />}
     </div>
   </>

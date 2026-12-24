@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
-import { isHelp, roundDown, roundNearest, stepDown, stepUp } from './dose'
-import { daysBetween, weekday } from './dates'
-import type { Data, Exercise, Feedback, Muscle, Target } from './types'
+import { isHelp, isLoaded, roundDown, roundNearest, stepDown, stepUp } from './dose'
+import { ageOn, daysBetween, weekday } from './dates'
+import type { Data, Entry, Exercise, Feedback, Goal, Muscle, Target } from './types'
 
 export const WEIGH_EVERY = 14
 
@@ -91,6 +91,28 @@ export function applyResult(
     return { target: next(value), ...(value === base && easierOf[ex.id] ? { event: 'easier' } : {}) }
   }
   return { target: next(base, { good, hard }) }
+}
+
+/**
+ * What a logged result makes of the target the workout started from.
+ * Null keeps that target: a set was missed or cut short. Pain makes it lighter.
+ */
+export function resultOf(ex: Exercise, e: Entry, goal: Goal, date: string, birthday: string): ReturnType<typeof applyResult> | null {
+  const least = Math.min(...(e.amounts ?? [e.reps || e.value]))
+  const incomplete = !!e.weights || goal.missed || least < goal.least
+  const old = goal.target
+  if (e.feedback === 'pain') {
+    const used = isLoaded(ex) ? e.weights ?? [e.value] : [least]
+    return { target: { value: afterPain(ex, goal.value, used), good: 0, hard: 0, sessions: old?.sessions ?? 0, last: date } }
+  }
+  if (incomplete && e.feedback !== 'failed' && e.feedback !== 'hard') return null
+  const low = e.low ?? e.reps
+  const eased = !old || old.value !== goal.value
+  return applyResult(ex, {
+    value: goal.value, last: date, good: eased ? 0 : old.good, hard: eased ? 0 : old.hard,
+    sessions: goal.learning && (old?.sessions ?? 0) >= 3 ? 0 : old?.sessions ?? 0,
+  }, { value: e.value, reps: e.reps, changed: e.value !== goal.value, feedback: e.feedback },
+  { date, goodsNeeded: ageOn(birthday, date) >= 50 ? 3 : 2, range: goal.high > low ? { low, high: goal.high } : null })
 }
 
 // Each completed working set counts once for each primary muscle.

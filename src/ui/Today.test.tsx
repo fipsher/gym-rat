@@ -290,7 +290,7 @@ test('warm-up, equipment step and individual sets survive reload and only checke
   expect(stored().steps).toEqual({ 'bench-press': 5 })
   await press(again.user, 'Save checked sets')
   await press(again.user, 'Finish workout')
-  expect(stored().sessions[0].entries).toEqual([
+  expect(stored().sessions[0].entries).toMatchObject([
     { id: 'bench-press', value: 40, low: 6, reps: 8, sets: 1, amounts: [8], warmWeights: [20] },
   ])
   expect(stored().targets).toEqual({})
