@@ -69,6 +69,7 @@ export interface Moved { day: Theme; to: string; /** The plan's extrasSince: ano
 /** What a workout asked for and the target before it, so that a correction can work the next weight out again. */
 export interface Goal {
   value: number; /** Reps, or seconds, every set needed. */ least: number; /** Top of the rep range. */ high: number
+  /** What it did ask for, where a corrected target asks for something else. */ asked?: { value: number; least: number }
   /** Weight step at the time. */ step?: number; /** A set was left out. */ missed?: true; learning?: true; target: Target | null
   /** Easier exercises this result put in the plan. */ moved?: Moved[]
 }
@@ -79,7 +80,7 @@ export interface Entry {
   id: string; sets: number; reps: number; value: number; feedback?: Feedback
   /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
 export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
-export interface DraftItem { /** Reps asked for when it was ticked, kept if an older workout is corrected. */ reps?: number; warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string }
+export interface DraftItem { /** Reps asked for when it was ticked, kept if an older workout is corrected. */ reps?: number; /** Sets asked for then. */ prescribed?: number; warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string

@@ -363,3 +363,39 @@ test('an offer earned by an earlier workout stays', () => {
   const d = run(push(id, 15), id, [sets([15], [15]), 'easy'], [sets([100], [100]), 'easy'])
   expect(correct(d, id, sets([10], [10]), 1).notices).toEqual(run(push(id, 15), id, [sets([15], [15]), 'easy'], [sets([10], [10]), 'easy']).notices)
 })
+
+test('a half-done workout today counts by the lower goal, also when less was reached before', () => {
+  const start = oneDay({ targets: { [KEY]: at(40) } })
+  const half = edit(log('bench-press', sets([7, 40], [7, 40]), undefined, start), 'bench-press', { work: [...sets([7, 40]), { amount: 8, done: false }] }, D)
+  const fixed = correct(half, 'bench-press', sets([6, 40], [6, 40]))
+  const after = done(edit(fixed, 'bench-press', { work: sets([7, 40], [7, 40]) }, D), D)
+  expect(after.targets[KEY]).toMatchObject({ value: 40, reps: 8, last: D })
+})
+
+test('warm-up sets not done yet follow the corrected weight', () => {
+  const at400 = log('bench-press', sets([6, 400], [6, 400]), undefined, oneDay())
+  const warm = find(at400, 'bench-press', D).warmUp
+  const today = edit(at400, 'bench-press', { warmWeights: [warm[0].weight], warmPlan: warm }, D)
+  expect(find(correct(today, 'bench-press', sets([6, 40], [6, 40])), 'bench-press', D).warmUp.map(w => w.weight)).toEqual([160, 30])
+})
+
+test('a wrong correction can be put right although a later workout counted because of it', () => {
+  const d = run(oneDay({ targets: { [PUSH]: at(10) } }), PUSH, [sets([15], [15])], [sets([12], [12])])
+  const wrong = correct(d, PUSH, sets([5], [5]))
+  expect(wrong.targets[PUSH].value).toBe(12)
+  const back = correct(wrong, PUSH, sets([15], [15]))
+  expect(back.targets).toEqual(d.targets)
+  expect(parseData(JSON.stringify(back)).ok).toBe(true)
+})
+
+test('the sets asked for when the first was ticked stay enough', () => {
+  const start = { ...fresh({ targets: { [KEY]: at(40, { last: addDays(BEFORE, -65) }) } }) }
+  const first = log('bench-press', sets([6, 27.5], [1, 27.5]), undefined, start)
+  const other = done(editItem(first, 0, { done: true }, addDays(BEFORE, 1)), addDays(BEFORE, 1))
+  const asked = find(other, 'bench-press', D)
+  const today = edit(other, 'bench-press', { work: asked.work.map((s, i) => ({ ...s, done: i === 0 })) }, D)
+  const fixed = correct(today, 'bench-press', sets([6, 27.5], [6, 27.5]))
+  const after = done(edit(fixed, 'bench-press', { done: true }, D), D)
+  expect(after.sessions.at(-1)!.entries[0].goal!.missed).toBeUndefined()
+  expect(after.targets[KEY].last).toBe(D)
+})
