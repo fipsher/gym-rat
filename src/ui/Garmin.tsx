@@ -17,13 +17,13 @@ const fetched = new Set<string>()
 const left = 6, span = 288, base = 58, top = 2, dotsY = 65
 
 type Measure = 'sleepMin' | 'hrv' | 'battery' | 'restingHr'
-const CARDS: { key: Measure; title: 'sleep' | 'hrvCard' | 'battery' | 'resting'; unit?: 'h' | 'ms' | 'bpm'; bar?: number }[] = [
+export const CARDS: { key: Measure; title: 'sleep' | 'hrvCard' | 'battery' | 'resting'; unit?: 'h' | 'ms' | 'bpm'; bar?: number }[] = [
   { key: 'sleepMin', title: 'sleep', unit: 'h', bar: 10 },
   { key: 'hrv', title: 'hrvCard', unit: 'ms' },
   { key: 'battery', title: 'battery', bar: 100 },
   { key: 'restingHr', title: 'resting', unit: 'bpm' },
 ]
-const value = (d: GarminDay | undefined, k: Measure) => d?.[k] === undefined ? undefined : k === 'sleepMin' ? d[k]! / 60 : d[k]!
+export const value = (d: GarminDay | undefined, k: Measure) => d?.[k] === undefined ? undefined : k === 'sleepMin' ? d[k]! / 60 : d[k]!
 
 /** "58 min, 118 bpm, 320 kcal" */
 export function useSummary() {

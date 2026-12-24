@@ -90,3 +90,12 @@ test('the weigh-in reminder interval is saved when it is a whole number of days'
   await user.clear(field); await user.type(field, '0')
   expect(stored().weighEvery).toBe(7)
 })
+
+test('personal records expose the best set at each load without changing history', async () => {
+  const user = await progress()
+  await user.click(screen.getByText('Personal records'))
+  await user.click(screen.getByText('42.5 kg × 6 reps'))
+  expect(screen.getByText('35 kg × 10 reps')).toBeTruthy()
+  expect(screen.getByText('30 kg assistance × 10 reps')).toBeTruthy()
+  expect(stored().sessions).toEqual(sessions)
+})
