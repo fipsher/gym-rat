@@ -66,15 +66,19 @@ test('parseActivities maps activities, tells strength and cardio apart, and skip
     activityType: { typeKey, parentTypeId }, ...more,
   })
   expect(parseActivities([act('strength_training', 29)])).toEqual([
-    { id: 7, name: 'Gym', start: '2026-03-02 18:00:00', minutes: 60, hr: 112, kcal: 300, strength: true },
+    { id: 7, name: 'Gym', type: 'strength_training', start: '2026-03-02 18:00:00', minutes: 60, hr: 112, kcal: 300, strength: true },
   ])
+  expect(parseActivities([act('bouldering', 0, { activityTrainingLoad: 84.6 })])[0]).toMatchObject({ type: 'bouldering', load: 85 })
+  expect(parseActivities([act('bouldering', 0, { activityTrainingLoad: null, activityType: null })])[0]).toEqual({
+    id: 7, name: 'Gym', start: '2026-03-02 18:00:00', minutes: 60, hr: 112, kcal: 300, strength: false,
+  })
   const strength = (a: unknown) => parseActivities([a]).map(x => x.strength)
   expect(strength(act('indoor_cardio', 0))).toEqual([true])
   expect(strength(act('elliptical', 29))).toEqual([true])
   expect(strength(act('fitness_equipment', 0))).toEqual([true])
   expect(strength(act('running', 17))).toEqual([false])
   expect(parseActivities([act('running', 17, { averageHR: null, calories: 'x', activityName: null })])).toEqual([
-    { id: 7, name: '', start: '2026-03-02 18:00:00', minutes: 60, strength: false },
+    { id: 7, name: '', type: 'running', start: '2026-03-02 18:00:00', minutes: 60, strength: false },
   ])
   for (const bad of [null, 5, act('x', 1, { activityId: 'a' }), act('x', 1, { startTimeLocal: '2026-03-02' }), act('x', 1, { duration: -1 })]) {
     expect(parseActivities([bad])).toEqual([])

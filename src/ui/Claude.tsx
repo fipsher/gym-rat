@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { addDays, ageOn, daysBetween } from '../core/dates'
+import type { GarminActivity } from '../core/garmin'
+import { activitiesOn, dayOn } from '../core/schedule'
+import { draftOn, previewWorkout, todaysWorkout } from '../core/workout'
+import { useGarmin, type GarminError } from '../garmin'
+import { useT } from '../i18n'
+import { useData } from '../store'
+import { useDose, useToday } from './common'
+import { CARDS, useSummary, value } from './Garmin'
+
+const days = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+/** The summary to paste into Claude. Never the Garmin key or the birthday. */
+function useClaudeText(found: GarminActivity[] | GarminError | null) {
+  const { t, ex, num, date: format, dayName } = useT()
+  const { data } = useData()
+  const { store, error } = useGarmin()
+  const now = useToday()
+  const dose = useDose()
+  const summary = useSummary()
+  const c = t.claude, g = t.garmin
+
+  return () => {
+    const p = data.profile!
+    const list = (lines: string[]) => (lines.length ? lines.join('\n') : c.none)
+    const short = (d: string) => format(d, 'short')
+
+    const workouts = data.sessions.filter(s => s.date <= now && daysBetween(s.date, now) < 28)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map(s => [
+        `- ${short(s.date)}, ${t.theme[s.day]}${s.garmin ? ` (${summary(s.garmin)})` : ''}`,
+        ...s.entries.map(e => `  - ${ex(e.id).name}: ${dose(e.id, e.sets, e.reps, e.value, e.amounts, e.weights)}${e.feedback ? `. ${t.feedback[e.feedback]}` : ''}`),
+      ].join('\n'))
+
+    const numbers = days(14).map(i => {
+      const date = addDays(now, -i), day = store?.days[date]
+      const have = CARDS.flatMap(({ key, title, unit }) => {
+        const v = value(day, key)
+        if (v === undefined) return []
+        const usual = key === 'hrv' && day?.hrvLow !== undefined && day.hrvHigh !== undefined ? ` (${c.usual(num(day.hrvLow), num(day.hrvHigh))})` : ''
+        return `${g[title]} ${num(Math.round(v * 10) / 10)}${unit ? ` ${g.unit[unit]}` : ''}${usual}`
+      })
+      return `- ${short(date)}: ${have.join('; ') || g.noData}`
+    })
+
+    const attached = new Set(data.sessions.map(s => s.garmin?.id))
+    const others = Array.isArray(found)
+      ? list(found.filter(a => !attached.has(a.id)).map(a =>
+        `- ${short(a.start.slice(0, 10))}, ${a.name}${a.type ? ` (${a.type})` : ''}: ${summary(a)}${a.load === undefined ? '' : `, ${c.load(num(a.load))}`}`))
+      : c.notLoaded
+
+    const week = days(7).flatMap(i => {
+      const date = addDays(now, i), planned = activitiesOn(data, date)
+      return planned.length ? `- ${format(date, 'day')}: ${planned.map(a => t.activity[a]).join(', ')}` : []
+    })
+
+    // As Calendar shows it: planned activities the day after make that day's workout lighter, not today's.
+    const on = draftOn(data, now) ? undefined : days(60).map(i => addDays(now, i)).find(d => dayOn(data, d, now) !== null)
+    const next = on ? previewWorkout(data, dayOn(data, on, now)!, on, now) : todaysWorkout(data, now)
+    return [
+      c.ask,
+      [
+        `${t.tabs.today}: ${format(now, 'day')}`,
+        c.me,
+        c.about(num(ageOn(p.birthday, now)), p.sex === 'f' ? t.setup.female : t.setup.male, `${num(p.weightKg)} ${t.kg}`),
+        `${t.setup.focus}: ${p.focus.map(f => t.focus[f]).join(', ')}. ${t.setup.style}: ${t.style[p.style]}.`,
+        `${t.setup.expQuestion} ${t.experience[p.experience]}.`,
+        `${t.setup.painQuestion} ${p.pain.map(x => t.pain[x]).join(', ') || c.none}.`,
+      ].join('\n'),
+      `${c.workouts}\n${list(workouts)}`,
+      [c.garmin, ...(error ? [g[error]] : []), ...numbers].join('\n'),
+      `${c.others}\n${others}`,
+      `${c.week}\n${list(week)}`,
+      [
+        `${c.next}, ${format(on ?? now, 'day')}: ${dayName(next.day, next.grip)}`,
+        ...next.items.map(i => `- ${ex(i.ex.id).name}: ${dose(i.ex.id, i.sets, i.reps, i.value, i.work.map(s => s.amount), i.work.map(s => s.weight ?? i.value))}`),
+        ...(next.lighter.some(x => x !== 'legs') ? [t.today.lighter.pull] : []),
+        ...(next.lighter.includes('legs') ? [t.today.lighter.legs] : []),
+      ].join('\n'),
+    ].join('\n\n')
+  }
+}
+
+/** Only for someone with Garmin connected: otherwise nothing about Claude appears. */
+export function CopyForClaude() {
+  const { t } = useT()
+  const { store, activities, fetchRange } = useGarmin()
+  const now = useToday()
+  const connected = !!store
+  const [found, setFound] = useState<GarminActivity[] | GarminError | null>(null)
+  /** text: the phone refused to copy, so it is shown to select by hand. */
+  const [result, setResult] = useState<{ text?: string } | null>(null)
+  const text = useClaudeText(found)
+  const c = t.claude
+
+  // Fetched before the tap: iPhones refuse a copy that first waits for the network.
+  useEffect(() => {
+    if (connected) void Promise.all([activities(now, 13), fetchRange(addDays(now, -13), now)]).then(([list]) => setFound(list))
+  }, [connected, now])
+
+  if (!connected) return null
+  const copy = async () => {
+    const all = text()
+    try { await navigator.clipboard.writeText(all); setResult({}) } catch { setResult({ text: all }) }
+  }
+  return <div className="box copy-claude">
+    <button type="button" className="choice wide" disabled={!found} onClick={() => void copy()}>{found ? c.copy : c.loading}</button>
+    {result && (result.text === undefined ? <p role="status">{c.copied}</p>
+      : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onClick={e => e.currentTarget.select() /* not onFocus: Safari clears that selection when the tap ends */} /></label>)}
+    <p className="muted">{c.note}</p>
+  </div>
+}
