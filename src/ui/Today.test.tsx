@@ -315,3 +315,26 @@ test('the pain notices are in Ukrainian too', () => {
   openApp(data)
   expect(screen.getByText(/ви позначили біль. Вправа лишається в плані/)).toBeTruthy()
 })
+
+test('finishing shows only the latest improvements and undo restores the old best', async () => {
+  const data = climberData({ sessions: [{ date: '2026-12-01', day: 'fullB', entries: [{ id: 'bench-press', sets: 2, reps: 6, value: 30 }] }] })
+  const { user } = openApp(data)
+  await press(user, 'Mark Bench press as done')
+  expect(screen.queryByText('New personal record')).toBeNull()
+  await press(user, 'Finish workout')
+  expect(screen.getByText('New personal record')).toBeTruthy()
+  expect(screen.getByText('Previous best · 30 kg × 6 reps')).toBeTruthy()
+  expect(Object.keys(stored())).toEqual(Object.keys(data))
+  await press(user, 'Undo')
+  expect(stored().sessions).toEqual(data.sessions)
+  await press(user, 'Progress')
+  await user.click(screen.getByText('Personal records'))
+  expect(screen.getByText('30 kg × 6 reps')).toBeTruthy()
+})
+
+test('a same-day tie does not replay the earlier highlight', () => {
+  const sessions = [30, 40, 40].map(value => ({ date: D, day: 'A' as const, entries: [{ id: 'bench-press', sets: 2, reps: 6, value }] }))
+  openApp(climberData({ sessions }))
+  expect(screen.getByText('Done for today')).toBeTruthy()
+  expect(screen.queryByText('New personal record')).toBeNull()
+})

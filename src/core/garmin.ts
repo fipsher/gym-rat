@@ -5,7 +5,7 @@ export const GARMIN_KEY = 'gymrat-garmin'
 export interface GarminDay { sleepMin?: number; hrv?: number; hrvLow?: number; hrvHigh?: number; battery?: number; restingHr?: number }
 export interface GarminStore { key: string; token?: { value: string; expires: number }; days: Record<string, GarminDay>; answered?: string; fetched?: number }
 export type Recording = { id: number; minutes: number; hr?: number; kcal?: number }
-export interface GarminActivity { id: number; name: string; start: string /* local 'YYYY-MM-DD HH:mm:ss' */; minutes: number; hr?: number; kcal?: number; strength: boolean }
+export interface GarminActivity { id: number; name: string; start: string /* local 'YYYY-MM-DD HH:mm:ss' */; minutes: number; hr?: number; kcal?: number; /** Garmin's own name for the kind of activity. */ type?: string; /** Training load. */ load?: number; strength: boolean }
 
 const KEYS = ['sleepMin', 'hrv', 'hrvLow', 'hrvHigh', 'battery', 'restingHr'] as const
 const obj = (v: unknown): Record<string, unknown> | null =>
@@ -77,9 +77,11 @@ export function parseActivities(json: unknown): GarminActivity[] {
       id: id as number, name: typeof e.activityName === 'string' ? e.activityName : '', start, minutes: Math.round(secs / 60),
       strength: STRENGTH.includes(type?.typeKey as string) || type?.parentTypeId === FITNESS_EQUIPMENT,
     }
-    const hr = num(e.averageHR), kcal = num(e.calories)
+    const hr = num(e.averageHR), kcal = num(e.calories), load = num(e.activityTrainingLoad)
     if (hr !== undefined) a.hr = Math.round(hr)
     if (kcal !== undefined) a.kcal = Math.round(kcal)
+    if (typeof type?.typeKey === 'string') a.type = type.typeKey
+    if (load !== undefined) a.load = Math.round(load)
     return [a]
   })
 }
