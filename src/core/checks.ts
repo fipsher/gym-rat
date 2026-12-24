@@ -30,11 +30,13 @@ export const profile = shape({
   style: oneOf('stronger', 'shape'), experience: oneOf(0, 1, 2, 3), pain: list(oneOf(...PAINS)), known: record(exercise, num),
 })
 
+const target = shape({ value: num, good: num, hard: num, sessions: num, last: isDate, reps: maybe(num) })
+
 /** What versions 1 and 2 store in the same way. */
 export const common = {
   language: oneOf('en', 'uk'),
   profile: orNull(profile),
-  targets: record(targetKey, shape({ value: num, good: num, hard: num, sessions: num, last: isDate, reps: maybe(num) })),
+  targets: record(targetKey, target),
   swappedOut: list(exercise),
   weeks: list(shape({ from: isDate, days: shape(Object.fromEntries(ACTIVITIES.map(a => [a, weekdays]))) })),
   days: record(isDate, list(oneOf(...ACTIVITIES))),
@@ -45,5 +47,6 @@ export const common = {
 }
 const amount: Check = v => Number.isSafeInteger(v) && Number(v) > 0
 const warmWeights = maybe(list(num))
-export const entries = list(shape({ amounts: maybe(some(amount)), weights: maybe(some(num)), warmWeights, id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
-export const draftItem = shape({ warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise) })
+const goal = maybe(shape({ value: num, least: num, high: num, missed: maybe(oneOf(true)), learning: maybe(oneOf(true)), target: orNull(target) }))
+export const entries = list(shape({ goal, amounts: maybe(some(amount)), weights: maybe(some(num)), warmWeights, id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
+export const draftItem = shape({ reps: maybe(num), warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise) })

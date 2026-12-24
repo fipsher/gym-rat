@@ -1,12 +1,12 @@
 import { byId, exercises } from './catalogue'
-import { ageOn, daysBetween, isDate } from './dates'
+import { daysBetween, isDate } from './dates'
 import { buildPlan, candidates, fillPlace, gripDay, gymDayCount, refreshExtras, swapOptions } from './days'
-import { CARRY_SECONDS, isLegacy, isLoaded, isHelp, logged, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
-import { afterBreak, applyResult, easierOf, harderOf, variantOf } from './progress'
+import { CARRY_SECONDS, isLoaded, isHelp, logged, roundDown, stepUp, firstValue, repRange, repsFor, setsFor, targetKey, warmUp } from './dose'
+import { afterBreak, resultOf, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
 import { extrasDue, hurts, isEligible } from './select'
-import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WorkSet, WeekDays } from './types'
+import type { Data, DayName, Draft, DraftItem, Entry, Exercise, Feedback, Goal, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WorkSet, WeekDays } from './types'
 
 export interface Item {
   /** In the day's list of places. */ index: number
@@ -65,7 +65,7 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
   const recent = d.sessions.slice(-ramp)
   const starting = (day === 'fullA' || day === 'fullB') && (recent.length < ramp ||
     recent.some((s, i) => daysBetween(s.date, recent[i + 1]?.date ?? breakDate) >= 28))
-  const legacy = isLegacy(day)
+  const legacy = day === 'A' || day === 'B' || day === 'chestShouldersArms' || day === 'backLegs' || day === 'legsGlutes'
   for (const [index, place] of shown.entries()) {
     const edit = draft.items[index]
     if (!place.id || (++before > 4 && draft.short && !started(edit))) continue
@@ -74,7 +74,7 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     const low = repsFor(p, place.main, ex, legacy)
     const range = repRange(p, place.main, ex, legacy)
     const rest = afterBreak(ex, firstValue(p, ex, low, d.targets, date), daysOff(d, ex, low, breakDate))
-    const reps = range && !rest.restart ? Math.min(range.high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low
+    const reps = edit?.reps ?? (range && !rest.restart ? Math.min(range.high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low)
     const floor = roundDown(ex, rest.value)
     const planned = !step ? rest.value : isHelp(ex) && floor < rest.value ? stepUp(ex, floor) : floor
     const value = edit?.value ?? planned
@@ -211,10 +211,17 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const ticked = items.flatMap(i => {
     const completed = i.work.filter(s => s.done)
     if (!completed.length) return []
-    const log = logged(i.ex, completed, i)
-    const incomplete = !!log.weights || log.sets < i.prescribed || !i.done
-      || Math.min(...log.amounts) < (i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value))
-    return [{ ...i, ...log, incomplete, changed: log.value !== i.planned }]
+    const { weights, ...log } = logged(i.ex, completed, i)
+    const goal: Goal = {
+      value: i.planned, least: i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value), high: i.high,
+      ...((log.sets < i.prescribed || !i.done) && { missed: true }), ...(i.learning && { learning: true }),
+      target: d.targets[targetKey(i.ex, i.low)] ?? null,
+    }
+    const entry: Entry = {
+      id: i.ex.id, ...log, ...(weights && { weights }), ...(i.warmWeights.length && { warmWeights: i.warmWeights }),
+      ...((i.high > i.low || log.reps !== i.low) && { low: i.low }), ...(i.feedback && { feedback: i.feedback }), goal,
+    }
+    return [{ ex: i.ex, low: i.low, entry, goal }]
   })
   if (!ticked.length) return { error: 'nothingTicked' }
 
@@ -223,16 +230,10 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const notices: Notice[] = []
   let plan = d.plan!
   for (const i of ticked) {
-    // Keep the previous target if a set was missed, stopped for pain or cut short.
-    if (i.feedback === 'pain' || (i.incomplete && i.feedback !== 'failed' && i.feedback !== 'hard')) continue
-    const key = targetKey(i.ex, i.low)
-    const old = targets[key]
-    const eased = !old || old.value !== i.planned
-    const { target, event } = applyResult(i.ex, {
-      value: i.planned, last: date, good: eased ? 0 : old.good, hard: eased ? 0 : old.hard,
-      sessions: i.learning && (old?.sessions ?? 0) >= 3 ? 0 : old?.sessions ?? 0,
-    }, i, { date, goodsNeeded: ageOn(p.birthday, date) >= 50 ? 3 : 2, range: i.high > i.low ? { low: i.low, high: i.high } : null })
-    targets[key] = target
+    const result = resultOf(i.ex, i.entry, i.goal, date, p.birthday)
+    if (!result) continue
+    const { target, event } = result
+    targets[targetKey(i.ex, i.low)] = target
 
     const from = i.ex.id
     if (event === 'easier') plan = replaceInPlan(plan, from, (x, index) => {
@@ -256,8 +257,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
       notices: [...d.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
-        entries: ticked.map(({ ex, sets, reps, low, high, value, feedback, amounts, weights, warmWeights }) =>
-          ({ id: ex.id, sets, reps, value, amounts, ...(weights && { weights }), ...(warmWeights.length && { warmWeights }), ...((high > low || reps !== low) && { low }), ...(feedback && { feedback }) })),
+        entries: ticked.map(i => i.entry),
       }],
     },
   }
@@ -290,14 +290,16 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
   if ('error' in result) return d
   const session = result.data.sessions.at(-1)!
   const saved = d.sessions.findLast(s => s.date === date)
+  // These results leave the targets alone, and so must a later correction of them.
+  const entries = session.entries.map(({ goal: _, ...e }) => e)
   if (saved) {
     if (saved.day !== session.day || session.entries.some(e => saved.entries.some(x => x.id === e.id))) return d
-    const sessions = d.sessions.map(s => s === saved ? { ...s, entries: [...s.entries, ...session.entries] } : s)
+    const sessions = d.sessions.map(s => s === saved ? { ...s, entries: [...s.entries, ...entries] } : s)
     return { ...d, sessions, undo: null }
   }
   const draft = d.draft?.date === date ? null : d.draft
   if (historyOnly(d, date)) {
-    const sessions = [...d.sessions, session].sort((a, b) => a.date.localeCompare(b.date))
+    const sessions = [...d.sessions, { ...session, entries }].sort((a, b) => a.date.localeCompare(b.date))
     return { ...d, sessions, draft, undo: null }
   }
   const { undo: _, ...before } = d

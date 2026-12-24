@@ -1,5 +1,5 @@
 import { rawFirstWeight } from './select'
-import type { DayName, Exercise, PlanItem, Profile, Tag, Target, WorkSet } from './types'
+import type { Exercise, PlanItem, Profile, Tag, Target, WorkSet } from './types'
 
 /** Default farmer-carry duration. Only its weight progresses. */
 export const CARRY_SECONDS = 30
@@ -21,9 +21,6 @@ export function logged(ex: Exercise, work: WorkSet[], planned: { reps: number; v
 
 export const setsFor = (p: Profile, item: PlanItem, ex: Exercise): number =>
   item.sets ?? (item.main || ex.tags.some(t => (p.focus as Tag[]).includes(t)) ? 3 : 2)
-
-/** Day types that keep the rep ranges they were trained with before the full-body plans. */
-export const isLegacy = (day: DayName) => ['A', 'B', 'chestShouldersArms', 'backLegs', 'legsGlutes'].includes(day)
 
 export function repsFor(p: Profile, main: boolean, ex: Exercise, legacy = false): number {
   if (!isLoaded(ex) || ex.id === 'farmer-carry') return 0

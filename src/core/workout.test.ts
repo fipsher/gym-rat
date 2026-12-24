@@ -28,7 +28,7 @@ const planned = (d: Data, n: number) => d.plan!.days[n].items.map(i => i.id)
 
 test('finish logs only ticked', () => {
   const d = done(tick(tick(fresh(), 'bench-press'), 'lateral-raise'))
-  expect(d.sessions).toEqual([{ date: D, day: 'fullA', entries: [{ id: 'bench-press', sets: 2, reps: 6, low: 6, value: 37.5, amounts: [6, 6] }, { id: 'lateral-raise', sets: 2, reps: 12, low: 12, value: 4, amounts: [12, 12] }] }])
+  expect(d.sessions).toMatchObject([{ date: D, day: 'fullA', entries: [{ id: 'bench-press', sets: 2, reps: 6, low: 6, value: 37.5, amounts: [6, 6] }, { id: 'lateral-raise', sets: 2, reps: 12, low: 12, value: 4, amounts: [12, 12] }] }])
   expect(nextDay(d)).toBe(1)
   expect(Object.keys(d.targets).sort()).toEqual(['bench-press@6', 'lateral-raise@12'])
   expect(d.draft).toBeNull()
@@ -161,7 +161,7 @@ test('profile change mid-draft applies from the next workout', () => {
   const changed = updateProfile(d, { ...shapeGlutes, pain: ['shoulder'] }, D)
   expect(todaysWorkout(changed, D)).toEqual(todaysWorkout(d, D))
   const next = done(changed)
-  expect(next.sessions[0].entries).toEqual([{ id: 'bench-press', sets: 2, reps: 6, low: 6, value: 37.5, amounts: [6, 6] }])
+  expect(next.sessions[0].entries).toMatchObject([{ id: 'bench-press', sets: 2, reps: 6, low: 6, value: 37.5, amounts: [6, 6] }])
   expect(todaysWorkout(next, D)).toMatchObject({ day: 'fullB', items: [{ reps: 10 }, {}, {}, {}, {}, {}, {}] })
 })
 
