@@ -14,9 +14,9 @@ import { previewWorkout, todaysWorkout } from '../core/view'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, leaveField, useToday } from './common'
+import { DaySummary, Preview, Row, UpcomingList } from './Exercises'
 import { SetTable } from './SetTable'
 import { Swap } from './Swap'
-import { DaySummary, Preview, Row } from './Today'
 import { WeekGrid } from './WeekGrid'
 
 /** The − and + of a weight need its field to stay open. */
@@ -149,7 +149,7 @@ export function Calendar() {
       </div>)}
       {upcoming && <>
         <button type="button" className="quiet" aria-expanded={showList} onClick={() => setShowList(!showList)}>{showList ? t.calendar.hideExercises : t.calendar.showExercises}</button>
-        {showList && <Preview items={upcoming.items} />}
+        {showList && <UpcomingList items={upcoming.items} />}
         <div className="two">
           <button type="button" className="choice" onClick={() => { setMoving(true); setMessage('') }}>{t.calendar.move}</button>
           <button type="button" className="choice" onClick={skip}>{t.calendar.skip}</button>
