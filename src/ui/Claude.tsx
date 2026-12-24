@@ -97,6 +97,7 @@ export function CopyForClaude() {
   // Fetched before the tap: iPhones refuse a copy that first waits for the network.
   useEffect(() => {
     if (connected) void Promise.all([activities(now, 13), fetchRange(addDays(now, -13), now)]).then(([list]) => setFound(list))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the provider makes new functions on every render
   }, [connected, now])
 
   if (!connected) return null

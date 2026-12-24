@@ -26,5 +26,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'jsdom', globals: false, restoreMocks: true },
+  // e2e/ belongs to Playwright.
+  test: { include: ['{src,worker}/**/*.test.{ts,tsx,js}'], environment: 'jsdom', globals: false, restoreMocks: true },
 })

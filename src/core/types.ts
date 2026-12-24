@@ -65,7 +65,17 @@ export interface Week { from: string; days: WeekDays }
 /** value: kg for loaded exercises, reps for bodyweight, seconds for holds. reps: 0 unless loaded and counted. */
 export interface WorkSet { amount: number; weight?: number; done: boolean }
 export interface WarmSet { reps: number; weight: number }
+export interface Moved { day: Theme; to: string }
+/** What a workout asked for and the target before it, so that a correction can work the next weight out again. */
+export interface Goal {
+  value: number; /** Reps, or seconds, every set needed. */ least: number; /** Top of the rep range. */ high: number
+  /** What it did ask for, where a corrected target asks for something else. */ asked?: { value: number; least: number }
+  /** Days off it was eased for, if long enough to matter. */ off?: number; /** The plan was built anew since. */ oldPlan?: true
+  /** Weight step at the time. */ step?: number; /** A set was left out. */ missed?: true; learning?: true; target: Target | null
+  /** Easier exercises this result put in the plan. */ moved?: Moved[]
+}
 export interface Entry {
+  /** Missing when the workout did not touch the targets, and in older saves. */ goal?: Goal
   /** Parallel working-set logs. Uniform loads use value alone. */
   amounts?: number[]; weights?: number[]; warmWeights?: number[]
   id: string; sets: number; reps: number; value: number; feedback?: Feedback
