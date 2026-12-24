@@ -340,7 +340,7 @@ test('a same-day tie does not replay the earlier highlight', () => {
 })
 
 test('on a rest day the next workout opens each exercise without starting it', async () => {
-  const { user } = openApp(climberData())
+  const { user } = openApp(thursday({}))
   await user.click(screen.getByRole('button', { name: /^Bench press/ }))
   expect(screen.getByRole('dialog', { name: 'Bench press' })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: /Back to list/ }))

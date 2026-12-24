@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { dayMuscles, type Item } from '../core/view'
 import { useT } from '../i18n'
 import { useDose } from './common'
@@ -49,7 +50,7 @@ export function UpcomingList({ items }: { items: Item[] }) {
   const list = useRef<HTMLUListElement>(null)
   const at = items.findIndex(i => i.index === open)
   const close = () => {
-    setOpen(null)
+    flushSync(() => setOpen(null)) // the list can take focus only once the page over it is gone
     list.current?.children[at]?.querySelector('button')?.focus({ preventScroll: true })
   }
   return <>

@@ -28,3 +28,21 @@ test('an upcoming workout shows how each exercise is performed, also offline', a
     expect(await row.boundingBox()).toEqual(place) // the list kept its place
   }
 })
+
+test('the keyboard stays on the open exercise, and Escape returns to its row', async ({ page }) => {
+  await setUp(page)
+  await tab(page, 'Calendar').click()
+  await press(page, /^Thursday 10 December/)
+  await press(page, 'Show exercises')
+  await press(page, /^Goblet squat/)
+  const details = page.getByRole('dialog', { name: 'Goblet squat' })
+  await expect(details).toBeVisible()
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Shift+Tab')
+    expect(await page.evaluate(() => !!document.activeElement?.closest('#root'))).toBe(false)
+  }
+  await details.getByText('Keep your elbows pointing down').click()
+  await page.keyboard.press('Escape')
+  await expect(details).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Goblet squat/ })).toBeFocused()
+})

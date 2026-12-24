@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Exercise } from '../core/types'
 import type { Item } from '../core/view'
@@ -40,8 +41,18 @@ export function ExerciseDetails({ item, onBack }: { item: Item; onBack(): void }
   const dose = useDose()
   const { target, note } = useTarget(item)
   const { ex, work, warmUp } = item
-  return createPortal(<div className="details-screen" role="dialog" aria-modal="true" aria-label={text(ex.id).name}
-    onKeyDown={e => { if (e.key === 'Escape') onBack() }}>
+  // The app behind the page takes no focus, so a key press cannot reach a covered button.
+  useLayoutEffect(() => {
+    const app = document.getElementById('root')
+    app?.setAttribute('inert', '')
+    return () => app?.removeAttribute('inert')
+  }, [])
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack() }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [onBack])
+  return createPortal(<div className="details-screen" role="dialog" aria-modal="true" aria-label={text(ex.id).name}>
     <div className="bar"><button type="button" className="back" onClick={onBack}>‹ {t.exercise.toList}</button></div>
     <ExerciseIntro ex={ex} />
     <div className="box">
