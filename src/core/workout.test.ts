@@ -619,3 +619,12 @@ test('swap choices for a past workout leave out what that day already has', () =
   expect([...suggested, ...all]).not.toContain('leg-press')
   expect(w.loggedOn(saved, D)).toEqual([])
 })
+
+test('a swap in an unfinished short workout stays in the past editor', () => {
+  const yesterday = addDays(D, -1)
+  const fifth = todaysWorkout(fresh(), yesterday).items[4]
+  const d = w.setShort(editItem(fresh(), fifth.ex.id, { done: true }, yesterday), true, yesterday)
+  const past = w.pastWorkout(d, yesterday, D)!
+  const [id] = w.swapChoices(past, fifth.index, yesterday).suggested
+  expect(shown(w.swapToday(past, fifth.index, id, yesterday), yesterday)[4]).toBe(id)
+})

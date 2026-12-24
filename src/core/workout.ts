@@ -280,7 +280,8 @@ export function pastWorkout(d: Data, date: string, today: string): Data | null {
     targets: Object.fromEntries(Object.entries(d.targets).filter(([, target]) => target.last < date)),
   }
   const saved = d.sessions.findLast(s => s.date === date)
-  if (!saved && d.draft?.date === date) return { ...prior, draft: d.draft }
+  // The editor has no short switch, so a short workout shows every place: a swap could hide one for good.
+  if (!saved && d.draft?.date === date) return { ...prior, draft: { ...d.draft, short: false } }
   const turn = saved ? d.plan!.days.findIndex(day => day.theme === saved.day) : nextDay(prior)
   if (turn < 0) return null
   const draft = newDraft(prior, turn, date)
