@@ -246,7 +246,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
     if (!completed.length) return []
     const { weights, ...log } = logged(i.ex, completed, i)
     const goal: Goal = {
-      value: i.planned, least: i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value), high: i.high,
+      value: i.planned, least: i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value), high: i.high, ...(i.ex.step && { step: i.ex.step }),
       ...((log.sets < i.prescribed || !i.done) && { missed: true }), ...(i.learning && { learning: true }),
       target: d.targets[targetKey(i.ex, i.low)] ?? null,
     }

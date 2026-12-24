@@ -182,7 +182,7 @@ test('older saves: a short bodyweight set or a fix of reps alone does not lower 
 test('a changed weight step or profile does not leave the wrong weight behind', () => {
   const wrong = log('bench-press', sets([6, 400], [6, 400]), 'easy')
   const d = updateProfile({ ...wrong, steps: { 'bench-press': 5 } }, { ...strongClimber, birthday: '1960-01-01' }, D)
-  expect(correct(d, 'bench-press', sets([6, 40], [6, 40])).targets[KEY].value).toBe(45)
+  expect(correct(d, 'bench-press', sets([6, 40], [6, 40])).targets[KEY].value).toBe(42.5) // the step it was done with
 })
 
 test('a wrong weight cannot come back through a later correction, also with a new weight step', () => {
@@ -190,7 +190,7 @@ test('a wrong weight cannot come back through a later correction, also with a ne
   const wrong = done(edit(log('bench-press', sets([6, 400], [6, 400]), 'easy', oneDay()), 'bench-press', { work: sets([8, 40], [8, 40]) }, next), next)
   const one = correct({ ...wrong, steps: { 'bench-press': 5 } }, 'bench-press', sets([6, 40], [6, 40]))
   expect(one.targets).toEqual(wrong.targets)
-  expect(correct(one, 'bench-press', sets([8, 40], [3, 40]), 1).targets[KEY]).toMatchObject({ value: 45, last: BEFORE })
+  expect(correct(one, 'bench-press', sets([8, 40], [3, 40]), 1).targets[KEY]).toMatchObject({ value: 42.5, last: BEFORE })
   expect(correct(one, 'bench-press', sets([6, 50], [6, 50]), 1).targets[KEY]).toMatchObject({ value: 50, last: next })
 })
 
@@ -289,4 +289,48 @@ test('an older save, corrected before a later workout that counted', () => {
   const old = { ...wrong, sessions: wrong.sessions.map(s => ({ ...s, entries: s.entries.map(({ goal: _, ...e }) => e) })) }
   const one = correct(done(edit(old, 'bench-press', { work: sets([8, 40], [8, 40]) }, next), next), 'bench-press', sets([6, 40], [6, 40]))
   expect(correct(one, 'bench-press', sets([8, 40], [3, 40]), 1).targets[KEY].value).toBe(40)
+})
+
+const push = (id: string, value: number, sessions = 5) => {
+  const base = oneDay({ targets: { [id]: at(value, { sessions }) } })
+  return { ...base, plan: { ...base.plan!, days: [{ ...base.plan!.days[0], items: [{ place: 'chestMore' as const, main: false, id }] }] } }
+}
+/** One workout a day from BEFORE on, each with its own sets. */
+const run = (d: Data, id: string, ...all: [WorkSet[], Feedback?][]) => all.reduce((x, [work, feedback], n) => {
+  const date = addDays(BEFORE, n)
+  return done(edit(x, id, { work, feedback }, date), date)
+}, d)
+
+test('a fractional target of an older version does not make the save unreadable', () => {
+  const d = log(PUSH, sets([100], [100]), undefined, oneDay({ targets: { [PUSH]: at(10.5) } }))
+  const draft = edit(d, PUSH, { work: [...sets([100]), { amount: 100, done: false }] }, D)
+  expect(parseData(JSON.stringify(correct(draft, PUSH, sets([11], [1])))).ok).toBe(true)
+})
+
+test('what later workouts said about the exercise stays, and what they earn is added', () => {
+  const id = 'incline-push-up'
+  const all = sets([15], [15])
+  const twice = run(push(id, 15), id, [all, 'easy'], [all, 'easy'], [all, 'hard'])
+  expect(twice.notices).toHaveLength(1)
+  expect(correct(twice, id, sets([10], [10])).notices).toEqual(twice.notices)
+  const right = run(push(id, 14), id, [sets([14], [14])], [all, 'easy'])
+  expect(right.notices).toHaveLength(1)
+  const fixed = correct(run(push(id, 14), id, [sets([100], [100])], [all, 'easy']), id, sets([14], [14]))
+  expect([fixed.notices, fixed.targets]).toEqual([right.notices, right.targets])
+})
+
+test('two corrections in a row do not make a known exercise new again', () => {
+  const start = oneDay({ targets: { [KEY]: at(40, { sessions: 2 }) } })
+  const two = (a: number, b: number) => run(start, 'bench-press', [sets([6, 40], [a, 40])], [sets([7, 40], [b, 40])])
+  const fixed = correct(correct(two(1, 1), 'bench-press', sets([6, 40], [6, 40])), 'bench-press', sets([7, 40], [7, 40]), 1)
+  expect(fixed.targets).toEqual(two(6, 7).targets)
+  expect(fixed.targets[KEY].sessions).toBe(4)
+})
+
+test('one ticked bodyweight set keeps today’s number after an older workout is corrected upwards', () => {
+  const d = log(PUSH, sets([10], [1]), undefined, oneDay({ targets: { [PUSH]: at(10, { good: 1 }) } }))
+  const today = edit(d, PUSH, { work: [...sets([10]), { amount: 10, done: false }] }, D)
+  const fixed = correct(today, PUSH, sets([10], [10]))
+  expect(fixed.targets[PUSH].value).toBe(11)
+  expect(find(fixed, PUSH, D)).toMatchObject({ value: 10, work: [{ amount: 10 }, { amount: 10 }] })
 })

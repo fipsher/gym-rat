@@ -69,7 +69,7 @@ export interface Moved { day: Theme; to: string }
 /** What a workout asked for and the target before it, so that a correction can work the next weight out again. */
 export interface Goal {
   value: number; /** Reps, or seconds, every set needed. */ least: number; /** Top of the rep range. */ high: number
-  /** A set was left out. */ missed?: true; learning?: true; target: Target | null
+  /** Weight step at the time. */ step?: number; /** A set was left out. */ missed?: true; learning?: true; target: Target | null
   /** Easier exercises this result put in the plan. */ moved?: Moved[]
 }
 export interface Entry {
