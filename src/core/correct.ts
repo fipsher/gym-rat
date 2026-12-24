@@ -42,18 +42,20 @@ const exerciseOf = (e: Entry): Exercise => ({ ...byId[e.id], ...(e.goal?.step &&
 const resultFor = (d: Data, e: Entry, date: string) =>
   e.goal ? resultOf(exerciseOf(e), e, e.goal, date, d.profile!.birthday) : null
 
+/** The heaviest set, or the longest: one lighter or shorter set does not lower the next workout. */
+const best = (e: Entry) => {
+  const numbers = setsOf(e).map(s => s.weight ?? s.amount)
+  return isHelp(byId[e.id]) ? Math.min(...numbers) : Math.max(...numbers)
+}
+
 /**
  * Older saves do not say what the workout asked for. If the target surely came from this one, the corrected
  * number takes the place of the wrong one, and a run of good workouts starts again.
  */
 function guessTarget(d: Data, session: Session, before: Entry, after: Entry, old: Target | null): Target | null {
   const others = d.sessions.filter(s => s !== session && s.date === session.date && s.entries.some(e => keyOf(e) === keyOf(before)))
-  if (old?.last !== session.date || others.length || before.value === after.value) return old
-  // One short or lighter set does not lower the next workout.
-  const ex = byId[after.id]
-  const numbers = setsOf(after).map(s => s.weight ?? s.amount)
-  const value = isHelp(ex) ? Math.min(...numbers) : Math.max(...numbers)
-  return { ...old, value, good: 0, hard: 0, ...(old.reps !== undefined && { reps: lowOf(before) }) }
+  if (old?.last !== session.date || others.length || best(before) === best(after)) return old
+  return { ...old, value: best(after), good: 0, hard: 0, ...(old.reps !== undefined && { reps: lowOf(before) }) }
 }
 
 /** Replaces the numbers of a saved workout. Later workouts of the same exercise keep deciding its next weight. */

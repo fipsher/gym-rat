@@ -178,7 +178,7 @@ test('correcting an older workout halfway through today ends as if it had been t
 test('older saves: a short bodyweight set or a fix of reps alone does not lower the next workout', () => {
   const d = fresh({ targets: { 'push-up': at(11, { last: BEFORE }), [KEY]: at(40, { last: BEFORE, reps: 8 }) }, sessions: [{ date: BEFORE, day: 'fullA', entries: [
     { id: 'push-up', sets: 2, reps: 0, value: 10, amounts: [10, 10] }, { id: 'bench-press', sets: 2, reps: 7, low: 6, value: 40, amounts: [7, 7] }] }] })
-  expect(correct(d, 'push-up', sets([10], [3])).targets['push-up'].value).toBe(10)
+  expect(correct(d, 'push-up', sets([10], [3])).targets).toEqual(d.targets)
   expect(correct(d, 'bench-press', sets([7, 40], [6, 40])).targets).toEqual(d.targets)
 })
 
@@ -428,4 +428,16 @@ test('a later workout keeps the break it was eased for, whatever was logged in b
   const fixed = correctSession(world(100), 0, [correctEntry(world(100).sessions[0].entries[0], sets([10], [10]))], addDays(LATE, 1))
   expect(fixed.targets).toEqual(world(10).targets)
   expect(fixed.targets[PUSH].last).toBe(LATE)
+})
+
+test('older saves: a typo corrected one set at a time', () => {
+  for (const [id, key, wrong, half, right] of [
+    ['bench-press', KEY, sets([6, 400], [6, 400]), sets([6, 40], [6, 400]), sets([6, 40], [6, 40])],
+    ['push-up', 'push-up', sets([100], [100]), sets([10], [100]), sets([10], [10])],
+  ] as const) {
+    const value = wrong[0].weight ?? wrong[0].amount
+    const entry = { id, sets: 2, reps: id === 'push-up' ? 0 : 6, value, amounts: wrong.map(s => s.amount) }
+    const d = fresh({ targets: { [key]: at(value, { last: BEFORE }) }, sessions: [{ date: BEFORE, day: 'fullA', entries: [entry] }] })
+    expect(correct(correct(d, id, [...half]), id, [...right]).targets[key].value).toBe(value / 10)
+  }
 })
