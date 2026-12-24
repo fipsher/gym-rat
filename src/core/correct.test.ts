@@ -213,3 +213,42 @@ test('sets not done yet today follow the correction', () => {
   const push = edit(log(PUSH, sets([100], [100]), undefined, oneDay({ targets: { [PUSH]: at(10) } })), PUSH, { work: [...sets([10]), { amount: 100, done: false }] }, D)
   expect(find(correct(push, PUSH, sets([10], [10])), PUSH, D).work.map(s => s.amount)).toEqual([10, 10])
 })
+
+test('a workout from an older save, corrected before one that did not count', () => {
+  const next = addDays(D, -1)
+  const wrong = log('bench-press', sets([6, 400], [6, 400]), undefined, oneDay())
+  const old = { ...wrong, sessions: wrong.sessions.map(s => ({ ...s, entries: s.entries.map(({ goal: _, ...e }) => e) })) }
+  const d = done(edit(old, 'bench-press', { work: sets([3, 40]) }, next), next)
+  const one = correct(d, 'bench-press', sets([6, 40], [6, 40]))
+  expect(one.targets[KEY].value).toBe(40)
+  expect(correct(one, 'bench-press', sets([4, 40]), 1).targets[KEY].value).toBe(40)
+})
+
+test('swaps caused by a typo go back on every day, also after OK, and nothing else moves', () => {
+  const place = { place: 'chestMore' as const, main: false }
+  const base = fresh({ targets: { 'push-up': at(9) } })
+  const days = [
+    { ...base.plan!.days[0], items: [{ ...place, id: 'push-up' }] },
+    { ...base.plan!.days[1], items: [{ ...place, id: 'incline-push-up' }, { ...place, id: 'push-up' }] }]
+  const d = log('push-up', sets([5], [5]), 'failed', { ...base, plan: { ...base.plan!, days } })
+  expect(d.plan!.days.map(x => x.items.map(i => i.id))).not.toEqual([['push-up'], ['incline-push-up', 'push-up']])
+  const right = correct({ ...d, notices: [] }, 'push-up', sets([9], [9]))
+  expect(right.plan!.days).toEqual(days)
+  expect(parseData(JSON.stringify(d)).ok && parseData(JSON.stringify(right)).ok).toBe(true)
+})
+
+test('a set ticked and unticked again today asks for the corrected reps', () => {
+  const d = edit(log(PUSH, sets([100], [100]), undefined, oneDay({ targets: { [PUSH]: at(10) } })), PUSH, { work: sets([100], [100]).map(s => ({ ...s, done: false })) }, D)
+  expect(find(correct(d, PUSH, sets([10], [10])), PUSH, D).work.map(s => s.amount)).toEqual([10, 10])
+})
+
+test('a later bodyweight workout done right counts once the typo before it is gone', () => {
+  const next = addDays(D, -1)
+  const start = oneDay({ targets: { [PUSH]: at(10) } })
+  const then = (d: Data) => edit(d, PUSH, { work: sets([10], [10]) }, next)
+  const wrong = log(PUSH, sets([100], [100]), undefined, start), typed = log(PUSH, sets([10], [10]), undefined, start)
+  const right = done(then(typed), next).targets
+  expect(right[PUSH].value).toBe(11)
+  expect(correct(done(then(wrong), next), PUSH, sets([10], [10])).targets).toEqual(right)
+  expect(done(correct(then(wrong), PUSH, sets([10], [10])), next).targets).toEqual(right)
+})

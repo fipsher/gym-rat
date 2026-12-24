@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type PointerEvent } from 'react'
 import { byId } from '../core/catalogue'
 import { correctEntry, correctSession, savedItem } from '../core/correct'
 import { ACTIVITIES } from '../core/data'
@@ -14,6 +14,10 @@ import { SetTable } from './SetTable'
 import { DaySummary, Preview, Row } from './Today'
 import { WeekGrid } from './WeekGrid'
 
+/** The − and + of a weight need its field to stay open. */
+const leaveOnPress = ({ target }: PointerEvent) => {
+  if (target instanceof Element && target.closest('button') && !target.closest('.load-buttons')) leaveField()
+}
 const firstOf = (date: string) => `${date.slice(0, 7)}-01`
 const nextMonth = (first: string) => firstOf(addDays(first, 31))
 
@@ -165,9 +169,7 @@ function PastEditor({ initial, date, onCancel, onSave }: {
   const [open, setOpen] = useState<number | null>(null)
   const { items, day, grip } = todaysWorkout(edited, date)
   const selected = items.some(i => i.work.some(s => s.done))
-  return <main className="page" key="past" onPointerDownCapture={e => {
-    if (e.target instanceof Element && e.target.closest('button')) leaveField()
-  }}>
+  return <main className="page" key="past" onPointerDownCapture={leaveOnPress}>
     <button type="button" className="back" onClick={onCancel}><span aria-hidden>‹ </span>{t.cancel}</button>
     <Heading>{format(date, 'record')}</Heading>
     <h2>{dayName(day, grip)}</h2>
@@ -191,9 +193,7 @@ function Corrector({ index, onCancel, onSave }: { index: number; onCancel(): voi
   const session = data.sessions[index]
   const [entries, setEntries] = useState(session.entries)
   const [open, setOpen] = useState<number | null>(null)
-  return <main className="page" key="correct" onPointerDownCapture={e => {
-    if (e.target instanceof Element && e.target.closest('button')) leaveField()
-  }}>
+  return <main className="page" key="correct" onPointerDownCapture={leaveOnPress}>
     <button type="button" className="back" onClick={onCancel}><span aria-hidden>‹ </span>{t.cancel}</button>
     <Heading>{format(session.date, 'record')}</Heading>
     <h2>{t.calendar.correct}</h2>
