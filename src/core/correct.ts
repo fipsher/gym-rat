@@ -1,9 +1,11 @@
 import { byId } from './catalogue'
 import { CARRY_SECONDS, isHelp, isLoaded, logged, targetKey } from './dose'
+import { anyDone, draftOn, editItem } from './draft'
+import { putBack, react } from './plan'
 import { resultOf } from './progress'
 import { hurts } from './select'
 import type { Data, DraftItem, Entry, Exercise, Goal, Moved, Session, Target, WarmSet, WorkSet } from './types'
-import { anyDone, askedFor, draftOn, editItem, putBack, react, todaysWorkout, type Item } from './workout'
+import { askedFor, type Item, todaysWorkout } from './view'
 
 /** The sets behind an entry. Older entries have only a set count and one number for all sets. */
 function setsOf(e: Entry): WorkSet[] {

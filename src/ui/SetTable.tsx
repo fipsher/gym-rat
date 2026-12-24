@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { CARRY_SECONDS, isHelp, isLoaded, parseWeight, stepDown, stepUp } from '../core/dose'
 import type { DraftItem, Exercise, WorkSet } from '../core/types'
-import type { Item } from '../core/workout'
+import type { Item } from '../core/view'
 import { useT } from '../i18n'
 
 type Props = {

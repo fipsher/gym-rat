@@ -21,11 +21,7 @@
       "rules": { "max-lines": "off" }
     },
     {
-      "files": ["src/core/workout.ts", "src/core/workout.test.ts"],
-      "rules": { "max-lines": "off" }
-    },
-    {
-      "files": ["src/core/workout.ts", "src/core/progress.ts", "src/core/records.ts", "src/ui/Calendar.tsx", "src/ui/SetTable.tsx", "src/ui/Today.tsx"],
+      "files": ["src/core/progress.ts", "src/core/records.ts", "src/ui/Calendar.tsx", "src/ui/SetTable.tsx", "src/ui/Today.tsx"],
       "rules": { "complexity": "off" }
     }
   ]

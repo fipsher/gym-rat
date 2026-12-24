@@ -1,0 +1,53 @@
+import { isDate } from './dates'
+import { newDraft } from './draft'
+import { nextDay } from './schedule'
+import type { Data } from './types'
+import { finish } from './workout'
+
+/** Isolated editor. Only a draft from this exact date belongs to the past workout. */
+export function pastWorkout(d: Data, date: string, today: string): Data | null {
+  if (!isDate(date) || date >= today) return null
+  const prior = {
+    ...d, undo: null, sessions: d.sessions.filter(s => s.date < date),
+    targets: Object.fromEntries(Object.entries(d.targets).filter(([, target]) => target.last < date)),
+  }
+  const saved = d.sessions.findLast(s => s.date === date)
+  // The editor has no short switch, so a short workout shows every place: a swap could hide one for good.
+  if (!saved && d.draft?.date === date) return { ...prior, draft: { ...d.draft, short: false } }
+  const turn = saved ? d.plan!.days.findIndex(day => day.theme === saved.day) : nextDay(prior)
+  if (turn < 0) return null
+  const draft = newDraft(prior, turn, date)
+  if (saved) draft.workout = draft.workout.filter(i => !saved.entries.some(e => e.id === i.id))
+  return draft.workout.some(i => i.id) ? { ...prior, draft } : null
+}
+
+// Replaying older results against newer training targets would change today's prescription.
+export const historyOnly = (d: Data, date: string) =>
+  d.sessions.some(s => s.date >= date) || (!!d.draft && d.draft.date !== date)
+
+/** What the saved workout of that day already has. */
+export const loggedOn = (d: Data, date: string): string[] =>
+  d.sessions.findLast(s => s.date === date)?.entries.map(e => e.id) ?? []
+
+export function savePastWorkout(d: Data, edited: Data, today: string): Data {
+  const date = edited.draft?.date
+  if (!date || date >= today || !isDate(date)) return d
+  const result = finish(edited, date)
+  if ('error' in result || result.data.sessions.length === edited.sessions.length) return d
+  const session = result.data.sessions.at(-1)!
+  const saved = d.sessions.findLast(s => s.date === date)
+  // These results leave the targets alone, and so must a later correction of them.
+  const entries = session.entries.map(({ goal: _, ...e }) => e)
+  if (saved) {
+    if (saved.day !== session.day || session.entries.some(e => saved.entries.some(x => x.id === e.id))) return d
+    const sessions = d.sessions.map(s => s === saved ? { ...s, entries: [...s.entries, ...entries] } : s)
+    return { ...d, sessions, undo: null }
+  }
+  const draft = d.draft?.date === date ? null : d.draft
+  if (historyOnly(d, date)) {
+    const sessions = [...d.sessions, { ...session, entries }].sort((a, b) => a.date.localeCompare(b.date))
+    return { ...d, sessions, draft, undo: null }
+  }
+  const { undo: _, ...before } = d
+  return { ...result.data, targets: { ...d.targets, ...result.data.targets }, undo: before }
+}
