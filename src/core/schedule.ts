@@ -36,6 +36,12 @@ export function dayOn(d: Data, date: string, today: string): number | null {
   return day
 }
 
+/** No gym day is left before this date, so its workout is the next one. */
+export function isNext(d: Data, date: string, today: string): boolean {
+  for (let x = today; x < date; x = addDays(x, 1)) if (dayOn(d, x, today) !== null) return false
+  return true
+}
+
 export function dayStatus(d: Data, date: string, today: string): 'done' | 'missed' | 'planned' | 'none' {
   if (doneOn(d, date)) return 'done'
   if (!hasGym(d, date)) return 'none'

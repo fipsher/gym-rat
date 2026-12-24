@@ -138,6 +138,7 @@ export function Calendar() {
       {upcoming && <DaySummary items={upcoming.items} />}
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}
+      {upcoming?.easier && <p className="muted">{t.claude.easierNext}</p>}
       {lastEdit?.after === data && lastEdit.date === sel &&
         <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.calendar.undo}</button>}
       {past && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>

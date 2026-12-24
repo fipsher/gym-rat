@@ -4,9 +4,9 @@ import { candidates, gripDay } from './days'
 import { CARRY_SECONDS, firstValue, isHelp, isLoaded, repRange, repsFor, roundDown, setsFor, stepUp, targetKey, warmUp } from './dose'
 import { current, newDraft, shownItems, started } from './draft'
 import { afterBreak } from './progress'
-import { lighterTags } from './schedule'
+import { isNext, lighterTags } from './schedule'
 import { hurts } from './select'
-import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Place, PlanItem, Tag, WorkSet } from './types'
+import type { Data, DayName, Draft, DraftItem, Exercise, Feedback, Muscle, Place, PlanItem, Profile, Tag, WorkSet } from './types'
 
 export interface Item {
   /** In the day's list of places. */ index: number
@@ -24,6 +24,7 @@ export interface View {
   day: DayName; items: Item[]; missing: Place[]; lighter: Tag[]
   /** Something hurts and a place got an exercise from the fill list. */ adjusted: boolean
   /** Grip work for a climber, which the day's name then mentions. */ grip: boolean
+  /** One set fewer than planned. */ easier: boolean
 }
 
 /**
@@ -51,6 +52,23 @@ const isFullBody = (day: DayName) => day === 'fullA' || day === 'fullB'
 /** Days of the older plans, which have their own rep counts. */
 const LEGACY: DayName[] = ['A', 'B', 'chestShouldersArms', 'backLegs', 'legsGlutes']
 
+/** The exercise with the weight step chosen for it. */
+const withStep = (d: Data, id: string): Exercise => (d.steps?.[id] ? { ...byId[id], step: d.steps[id] } : byId[id])
+
+function rangeOf(p: Profile, day: DayName, main: boolean, ex: Exercise): { low: number; high: number } {
+  const legacy = LEGACY.includes(day)
+  const low = repsFor(p, main, ex, legacy)
+  return { low, high: repRange(p, main, ex, legacy)?.high ?? low }
+}
+
+/** What the plan holds for a place, before a lighter day or a careful start takes sets off. */
+export function plannedAt(d: Data, day: DayName, place: PlanItem & { id: string }, date: string) {
+  const ex = withStep(d, place.id)
+  const { low, high } = rangeOf(d.profile!, day, place.main, ex)
+  const { planned: value, reps, off } = askedFor(d, ex, low, high, date)
+  return { ex, low, high, value, reps, off, sets: setsFor(d.profile!, place, ex) }
+}
+
 /** Counts visits since the last long pause, including when returning to an existing installation. */
 function startingUp(d: Data, { profile, day }: Draft, breakDate: string): boolean {
   const ramp = profile.experience === 0 ? 4 : 2
@@ -64,9 +82,7 @@ interface Conditions { date: string; breakDate: string; starting: boolean; light
 function itemAt(d: Data, draft: Draft, index: number, place: PlanItem, ex: Exercise, { date, breakDate, starting, lighter }: Conditions): Item {
   const { profile: p, day } = draft
   const edit: DraftItem = draft.items[index] ?? { done: false }
-  const legacy = LEGACY.includes(day)
-  const low = repsFor(p, place.main, ex, legacy)
-  const high = repRange(p, place.main, ex, legacy)?.high ?? low
+  const { low, high } = rangeOf(p, day, place.main, ex)
   const { planned, reps, restart, off } = askedFor({ ...d, profile: p }, ex, low, high, date, daysOff(d, ex, low, breakDate))
   const value = edit.value ?? planned
   // Easier does not stack with the lighter day: one set off at most.
@@ -94,16 +110,14 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
   let before = 0
   for (const [index, place] of shown.entries()) {
     if (!place.id || (++before > 4 && draft.short && !started(draft.items[index]))) continue
-    const step = d.steps?.[place.id]
-    const ex = step ? { ...byId[place.id], step } : byId[place.id]
-    items.push(itemAt(d, draft, index, place, ex, conditions))
+    items.push(itemAt(d, draft, index, place, withStep(d, place.id), conditions))
   }
   return {
     day, items,
     missing: workout.filter(i => !i.id).map(i => i.place),
     adjusted: p.pain.length > 0 && (workout.some(i => i.filled || hurts(p, byId[candidates[i.place][0]]))
       || (isFullBody(day) && p.pain.includes('knee'))),
-    grip: gripDay(p, shown),
+    grip: gripDay(p, shown), easier: !!draft.easier,
     lighter: lighter.filter(t => items.some(i => i.ex.tags.includes(t))),
   }
 }
@@ -116,7 +130,8 @@ export function todaysWorkout(d: Data, date: string): View {
 export const viewOn = (d: Data, draft: Draft, date: string) => view(d, draft, daysBetween(draft.date, date) === 1 ? draft.date : date)
 
 /** A later day assumes that training goes on until then, so it shows only a break there has already been. */
-export const previewWorkout = (d: Data, day: number, date: string, today: string) => view(d, newDraft(d, day, date), date, today)
+export const previewWorkout = (d: Data, day: number, date: string, today: string) => 
+  view(d, newDraft(d, day, date, isNext(d, date, today)), date, today)
 
 /** What a list of exercises trains most: a set counts 1 for main muscles and half for the others. */
 export function dayMuscles(items: Pick<Item, 'ex' | 'sets'>[]): { mostly: Muscle[]; also: Muscle[] } {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { addDays, today, weekday } from '../core/dates'
-import { anyDone, draftOn, setEasier } from '../core/draft'
+import { anyDone, current, draftOn, setEasier } from '../core/draft'
 import { pickRecording, poorRecovery, type GarminActivity, type GarminDay, type Recording } from '../core/garmin'
 import { doneOn } from '../core/schedule'
 import { attachRecording } from '../core/workout'
@@ -264,7 +264,7 @@ export function EasierOffer() {
   const draft = draftOn(data, date)
   if (doneOn(data, date) || anyDone(draft)) return null
   const g = t.garmin
-  if (draft?.easier) return <div className="tip">
+  if (current(data, date).easier) return <div className="tip">
     <p>{g.easierToday}</p>
     <button type="button" className="choice" onClick={() => update(d => setEasier(d, false, date))}>{g.backToPlanned}</button>
   </div>

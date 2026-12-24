@@ -6,7 +6,7 @@
   progress, view.ts works out what a workout asks for, swap.ts exchanges
   exercises, and workout.ts finishes a workout and undoes that. pain.ts handles
   Pain marks, plan.ts changes the plan, past.ts logs an earlier day and
-  correct.ts corrects a saved one.
+  correct.ts corrects a saved one. advice.ts reads Claude's answer and applies it.
 - These files call schedule.ts for calendar decisions, days.ts for plan
   construction, select.ts for eligibility, dose.ts for sets and loads, and
   progress.ts for feedback. Keep these rules independent of React and return
@@ -18,6 +18,10 @@
   explicit dates. For selection changes, cover pain exclusions and what happens
   when no eligible replacement exists. For plan changes, check a partially
   completed draft as well as a fresh workout.
+
+- The form of Claude's answer is described to Claude in `claude.ask` in both
+  languages and checked in advice.ts. Change the three together. Treat the
+  answer as untrusted input: refuse what is unsafe and say why.
 
 ## Compatibility
 

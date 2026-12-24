@@ -2,7 +2,7 @@
 
 A gym coach that runs in the browser and installs on an iPhone. It builds each workout from your goal, your week and what hurts, says what weight to use and why, and adjusts as you report how it felt. English and Ukrainian. Works offline, except the coach videos.
 
-The app has no account of its own. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup). The optional Garmin connection goes through a small Worker that stores nothing (see Garmin proxy below). With Garmin connected, Copy for Claude in Progress puts a summary of your workouts and Garmin numbers on the clipboard; the app sends it nowhere.
+The app has no account of its own. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup). The optional Garmin connection goes through a small Worker that stores nothing (see Garmin proxy below). With Garmin connected, Copy for Claude in Progress puts a summary of your workouts, plan and Garmin numbers on the clipboard; the app sends it nowhere. Paste it into Claude, copy the answer, and tap Paste Claude’s answer: the app shows what would change in your next workouts and changes the plan when you apply it.
 
 The advice is general. It is not from a doctor or a personal trainer.
 

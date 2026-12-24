@@ -57,6 +57,7 @@ export function Today() {
       {data.sessions.at(-1)?.date === date && <GetTraining index={data.sessions.length - 1} summaryLine />}
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
+      {next.easier && <p className="tip">{t.claude.easierNext}</p>}
       <DaySummary items={next.items} />
       <UpcomingList items={next.items} />
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
@@ -78,6 +79,7 @@ export function Today() {
       {!climbing && !dance && <>
         <p>{t.today.restText}</p>
         <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
+        {next.easier && <p className="tip">{t.claude.easierNext}</p>}
         <DaySummary items={next.items} />
         <UpcomingList items={next.items} />
       </>}

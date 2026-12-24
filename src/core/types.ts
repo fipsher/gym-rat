@@ -87,7 +87,7 @@ export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights
 export interface Draft {
   /** Day it was begun. */ date: string
   day: DayName; short: boolean; profile: Profile; workout: PlanItem[]
-  /** One set fewer after poor recovery. */ easier?: true
+  /** One set fewer, after poor recovery or on Claude's advice. */ easier?: true
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
@@ -115,6 +115,8 @@ export interface Data {
   weighReminded?: string
   steps?: Record<string, number>
   timerMuted?: boolean
+  /** The next workout has one set fewer; finishing it clears this. */
+  easierNext?: true
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]
 }

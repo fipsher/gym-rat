@@ -1,9 +1,10 @@
 import { nextDay } from './schedule'
 import type { Data, Draft, DraftItem, PlanItem } from './types'
 
-export function newDraft(d: Data, day: number, date: string): Draft {
+/** next: this is the very next workout, which may have been asked to be easier. */
+export function newDraft(d: Data, day: number, date: string, next = false): Draft {
   const { theme, items } = d.plan!.days[day]
-  return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
+  return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {}, ...(next && d.easierNext && { easier: true as const }) }
 }
 
 export const started = (i?: DraftItem) => !!(i?.done || i?.feedback === 'pain' || i?.hurt?.length || i?.warmWeights?.length || i?.work?.some(s => s.done))
@@ -14,7 +15,7 @@ export const anyDone = (draft?: Draft | null) => Object.values(draft?.items ?? {
 export const draftOn = (d: Data, date: string): Draft | null =>
   d.draft && (d.draft.date === date || anyDone(d.draft)) ? d.draft : null
 
-export const current = (d: Data, date: string) => draftOn(d, date) ?? newDraft(d, nextDay(d), date)
+export const current = (d: Data, date: string) => draftOn(d, date) ?? newDraft(d, nextDay(d), date, true)
 
 /** The workout with today's swaps. */
 export const shownItems = (draft: Draft): PlanItem[] => draft.workout.map((w, i) => ({ ...w, id: draft.items[i]?.swap ?? w.id }))
@@ -35,7 +36,7 @@ export const editItem = (d: Data, index: number, patch: Partial<DraftItem>, date
 export const setShort = (d: Data, short: boolean, date: string): Data => edit(d, date, draft => ({ ...draft, short }))
 
 export const setEasier = (d: Data, on: boolean, date: string): Data =>
-  edit(d, date, ({ easier: _, ...draft }) => (on ? { ...draft, easier: true } : draft))
+  ({ ...edit(d, date, ({ easier: _, ...draft }) => (on ? { ...draft, easier: true } : draft)), ...(!on && { easierNext: undefined }) })
 
 /** The stored draft only if something is ticked; otherwise a plan change drops it so Today shows the new plan. */
 export const noneTicked = (d: Data) => d.draft && anyDone(d.draft) ? d.draft : null
