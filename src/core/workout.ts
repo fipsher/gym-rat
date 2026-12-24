@@ -36,6 +36,15 @@ function daysOff(d: Data, ex: Exercise, reps: number, date: string): number {
   return Math.max(daysBetween(last, date) >= 84 ? 56 : 0, ...days.slice(1).map((x, i) => daysBetween(days[i], x)))
 }
 
+/** What a workout on this date asks for: the last target, eased after a break. `low` and `high` are the rep range. */
+export function askedFor(d: Data, ex: Exercise, low: number, high: number, date: string, breakDate = date) {
+  const rest = afterBreak(ex, firstValue(d.profile!, ex, low, d.targets, date), daysOff(d, ex, low, breakDate))
+  const reps = high > low && !rest.restart ? Math.min(high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low
+  const floor = roundDown(ex, rest.value)
+  const planned = !ex.step ? rest.value : isHelp(ex) && floor < rest.value ? stepUp(ex, floor) : floor
+  return { planned, reps, restart: rest.restart }
+}
+
 function newDraft(d: Data, day: number, date: string): Draft {
   const { theme, items } = d.plan!.days[day]
   return { date, day: theme, short: false, profile: d.profile!, workout: items, items: {} }
@@ -73,15 +82,13 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     const ex = step ? { ...byId[place.id], step } : byId[place.id]
     const low = repsFor(p, place.main, ex, legacy)
     const range = repRange(p, place.main, ex, legacy)
-    const rest = afterBreak(ex, firstValue(p, ex, low, d.targets, date), daysOff(d, ex, low, breakDate))
-    const reps = edit?.reps ?? (range && !rest.restart ? Math.min(range.high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low)
-    const floor = roundDown(ex, rest.value)
-    const planned = !step ? rest.value : isHelp(ex) && floor < rest.value ? stepUp(ex, floor) : floor
+    const { planned, restart, ...asked } = askedFor({ ...d, profile: p }, ex, low, range?.high ?? low, date, breakDate)
+    const reps = edit?.reps ?? asked.reps
     const value = edit?.value ?? planned
     // Easier does not stack with the lighter day: one set off at most.
     const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
     const normal = setsFor(p, place, ex)
-    const prescribed = Math.max(1, (starting || rest.restart ? Math.min(2, normal) : normal) - cut)
+    const prescribed = Math.max(1, (starting || restart ? Math.min(2, normal) : normal) - cut)
     const work: WorkSet[] = edit?.work ?? Array.from({ length: prescribed }, () => ({
       amount: Math.max(1, Math.round(reps || (isLoaded(ex) ? CARRY_SECONDS : value))), done: edit?.done ?? false,
     }))
@@ -89,7 +96,7 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
       index, ex, reps, low, high: range?.high ?? low, value, planned, changed: value !== planned,
       sets: work.length, prescribed, work, warmWeights: edit?.warmWeights ?? [],
       done: edit?.done ?? false, feedback: edit?.feedback, warmUp: edit?.warmPlan ?? warmUp(ex, place.main, work[0].weight ?? value),
-      learning: rest.restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3,
+      learning: restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3,
     })
   }
   return {

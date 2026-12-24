@@ -252,3 +252,41 @@ test('a later bodyweight workout done right counts once the typo before it is go
   expect(correct(done(then(wrong), next), PUSH, sets([10], [10])).targets).toEqual(right)
   expect(done(correct(then(wrong), PUSH, sets([10], [10])), next).targets).toEqual(right)
 })
+
+test('sets ticked and unticked today, when the correction moves the plan or the weight', () => {
+  const pull = fresh({ profile: { ...strongClimber, weightKg: 75 }, targets: { 'pull-up': at(3) } })
+  const start = { ...pull, plan: { ...pull.plan!, days: [{ ...pull.plan!.days[0], items: [{ place: 'pullUp' as const, main: false, id: 'pull-up' }] }] } }
+  const d = edit(log('pull-up', sets([5], [5]), 'failed', start), 'pull-up', { work: sets([5], [5]).map(s => ({ ...s, done: false })) }, D)
+  const right = correct(d, 'pull-up', sets([3], [3]))
+  expect(right.plan!.days[0].items[0].id).not.toBe('pull-up')
+  expect(parseData(JSON.stringify(right)).ok).toBe(true)
+  const bench = edit(log('bench-press', sets([6, 400], [6, 400]), undefined, oneDay()), 'bench-press', { work: sets([7, 400], [7, 400]).map(s => ({ ...s, done: false })) }, D)
+  const item = find(correct(bench, 'bench-press', sets([6, 40], [6, 40])), 'bench-press', D)
+  expect(item.work.map(s => s.weight ?? item.value)).toEqual([40, 40])
+})
+
+test('an exercise that hurts by now does not come back into the plan', () => {
+  const base = fresh({ targets: { 'push-up': at(9) } })
+  const d = log('push-up', sets([5], [5]), 'failed', { ...base, plan: { ...base.plan!, days: [{ ...base.plan!.days[0], items: [{ place: 'chestMore', main: false, id: 'push-up' }] }] } })
+  const right = correct({ ...d, profile: { ...strongClimber, pain: ['shoulder'] } }, 'push-up', sets([9], [9]))
+  expect(right.plan).toEqual(d.plan)
+})
+
+test('a later workout that met the right goal counts, also for reps and after a break', () => {
+  const next = addDays(D, -1)
+  const start = oneDay({ targets: { [KEY]: at(40) } })
+  const then = (d: Data, id: string, work: WorkSet[], date: string) => done(edit(d, id, { work }, date), date)
+  const bench = (first: number) => then(log('bench-press', sets([first, 40], [first, 40]), undefined, start), 'bench-press', sets([7, 40], [7, 40]), next)
+  expect(correct(bench(7), 'bench-press', sets([6, 40], [6, 40])).targets).toEqual(bench(6).targets)
+  const LATE = addDays(BEFORE, 19)
+  const raise = (first: number) => then(log(PUSH, sets([first], [first]), undefined, oneDay({ targets: { [PUSH]: at(10) } })), PUSH, sets([9], [9]), LATE)
+  expect(correctSession(raise(100), 0, [correctEntry(raise(100).sessions[0].entries[0], sets([10], [10]))], addDays(LATE, 1)).targets).toEqual(raise(10).targets)
+})
+
+test('an older save, corrected before a later workout that counted', () => {
+  const next = addDays(D, -1)
+  const wrong = log('bench-press', sets([6, 400], [6, 400]), undefined, oneDay())
+  const old = { ...wrong, sessions: wrong.sessions.map(s => ({ ...s, entries: s.entries.map(({ goal: _, ...e }) => e) })) }
+  const one = correct(done(edit(old, 'bench-press', { work: sets([8, 40], [8, 40]) }, next), next), 'bench-press', sets([6, 40], [6, 40]))
+  expect(correct(one, 'bench-press', sets([8, 40], [3, 40]), 1).targets[KEY].value).toBe(40)
+})
