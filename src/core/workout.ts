@@ -82,13 +82,12 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
     const ex = step ? { ...byId[place.id], step } : byId[place.id]
     const low = repsFor(p, place.main, ex, legacy)
     const range = repRange(p, place.main, ex, legacy)
-    const { planned, restart, ...asked } = askedFor({ ...d, profile: p }, ex, low, range?.high ?? low, date, breakDate)
-    const reps = edit?.reps ?? asked.reps
+    const { planned, reps, restart } = askedFor({ ...d, profile: p }, ex, low, range?.high ?? low, date, breakDate)
     const value = edit?.value ?? planned
     // Easier does not stack with the lighter day: one set off at most.
     const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
     const normal = setsFor(p, place, ex)
-    const prescribed = edit?.prescribed ?? Math.max(1, (starting || restart ? Math.min(2, normal) : normal) - cut)
+    const prescribed = Math.max(1, (starting || restart ? Math.min(2, normal) : normal) - cut)
     const work: WorkSet[] = edit?.work ?? Array.from({ length: prescribed }, () => ({
       amount: Math.max(1, Math.round(reps || (isLoaded(ex) ? CARRY_SECONDS : value))), done: edit?.done ?? false,
     }))

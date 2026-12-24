@@ -2,7 +2,7 @@ import { byId } from './catalogue'
 import { CARRY_SECONDS, isHelp, isLoaded, logged, targetKey } from './dose'
 import { resultOf } from './progress'
 import { hurts } from './select'
-import type { Data, DraftItem, Entry, Exercise, Goal, Session, Target, WarmSet, WorkSet } from './types'
+import type { Data, DraftItem, Entry, Exercise, Goal, Moved, Session, Target, WarmSet, WorkSet } from './types'
 import { anyDone, askedFor, draftOn, editItem, putBack, react, todaysWorkout, type Item } from './workout'
 
 /** The sets behind an entry. Older entries have only a set count and one number for all sets. */
@@ -39,7 +39,8 @@ export function correctEntry(e: Entry, work: WorkSet[]): Entry {
 
 /** The exercise with the weight step it had then. */
 const exerciseOf = (e: Entry): Exercise => ({ ...byId[e.id], ...(e.goal?.step && { step: e.goal.step }) })
-const resultFor = (d: Data, e: Entry, date: string) => resultOf(exerciseOf(e), e, e.goal!, date, d.profile!.birthday)
+const resultFor = (d: Data, e: Entry, date: string) =>
+  e.goal ? resultOf(exerciseOf(e), e, e.goal, date, d.profile!.birthday) : null
 
 /**
  * Older saves do not say what the workout asked for. If the target surely came from this one, the corrected
@@ -66,32 +67,30 @@ export function correctSession(d: Data, index: number, entries: Entry[], today: 
   return keepTicked(d, { ...fixed, draft, undo: null }, changed.map(at => entries[at].id), today)
 }
 
-interface News { event?: 'easier' | 'offerHarder'; date: string; /** Of the later workout that says it. */ goal?: Goal }
+type Event = 'easier' | 'offerHarder' | undefined
+/** What a result said about the exercise itself, before and after the correction. */
+interface Change { at: number; was: Event; now: Event; moved: Moved[]; /** Of a later workout that followed. */ goal?: Goal }
 
 function correctOne(d: Data, index: number, at: number, after: Entry): Data {
-  const { date, entries } = d.sessions[index]
-  const before = entries[at]
-  const { was, now, targets, sessions, decided, news } = followTarget(d, index, before, after)
-  const { plan, notices, moved } = followPlan({ ...d, targets }, index, before, was, now, decided ? [] : [{ event: now, date }, ...news])
-  const { moved: _, ...goal } = after.goal ?? {}
-  const entry = after.goal ? { ...after, goal: { ...goal, ...(moved.length && { moved }) } as Goal } : after
-  return {
-    ...d, plan, notices, targets,
-    sessions: sessions.map((s, i) => i === index ? { ...s, entries: s.entries.map((e, j) => j === at ? entry : e) } : s),
-  }
+  const { targets, sessions, changes } = followTarget(d, index, d.sessions[index].entries[at], after)
+  const placed = (entry: Entry) => sessions.map((s, i) => i === index ? { ...s, entries: s.entries.map((e, j) => j === at ? entry : e) } : s)
+  const { plan, notices, moved } = followPlan({ ...d, targets, sessions: placed(after) }, after, changes)
+  if (!after.goal) return { ...d, plan, notices, targets, sessions: placed(after) }
+  const { moved: _, ...goal } = after.goal
+  return { ...d, plan, notices, targets, sessions: placed({ ...after, goal: { ...goal, ...(moved.length && { moved }) } }) }
 }
 
 /** The next target, also through later workouts that started from the wrong one. */
 function followTarget(d: Data, index: number, before: Entry, after: Entry) {
   const session = d.sessions[index]
   const key = keyOf(before)
-  const was = before.goal ? resultFor(d, before, session.date) : null
-  const now = after.goal ? resultFor(d, after, session.date) : null
+  const was = resultFor(d, before, session.date), now = resultFor(d, after, session.date)
   // A later workout may have moved the target on, but it kept the one it started from.
   const next = d.sessions.slice(index + 1).flatMap(s => s.entries).find(e => e.goal && keyOf(e) === key)
   const old = before.goal ? was?.target ?? before.goal.target : next?.goal!.target ?? d.targets[key] ?? null
   let target = before.goal ? now?.target ?? before.goal.target : guessTarget(d, session, before, after, old)
-  const news: News[] = []
+  const changes: Change[] = [{ at: index, was: was?.event, now: now?.event, moved: before.goal?.moved ?? [] }]
+  if (!before.goal && target === old) return { targets: d.targets, sessions: d.sessions, changes }
   // Up to the first later workout that counted: that one has decided the next weight since.
   let decided = false
   const follow = (e: Entry, i: number): Entry => {
@@ -101,45 +100,45 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
     decided ||= !!resultFor(d, { ...e, goal: { ...e.goal, ...e.goal.asked } }, date)
     const goal = rebased(d, i, e, old, target)
     if (decided) return { ...e, goal: { ...goal, value: e.goal.value, least: e.goal.least } }
-    const fixed = { ...e, goal }
-    const result = resultFor(d, fixed, date)
-    if (result) { target = result.target; news.push({ event: result.event, date, goal }) }
-    return fixed
+    const result = resultFor(d, { ...e, goal }, date)
+    changes.push({ at: i, was: resultFor(d, e, date)?.event, now: result?.event, moved: goal.moved ?? [], goal })
+    target = result?.target ?? target
+    return { ...e, goal }
   }
-  const sessions = target === old && !before.goal ? d.sessions
-    : d.sessions.map((s, i) => i <= index || decided ? s : { ...s, entries: s.entries.map(e => follow(e, i)) })
+  const sessions = d.sessions.map((s, i) => i <= index || decided ? s : { ...s, entries: s.entries.map(e => follow(e, i)) })
   const targets = { ...d.targets }
   if (!decided) {
     if (target) targets[key] = target
     else delete targets[key]
   }
-  return { was: was?.event, now: now?.event, targets, sessions, decided, news }
+  // Once a later workout has decided, what comes before it no longer changes the plan.
+  return { targets, sessions, changes: decided ? changes.map(c => ({ ...c, now: c.now === c.was ? c.now : undefined })) : changes }
 }
 
-/** What the wrong result said about the exercise itself goes, unless another result said it too; what the right ones say comes. */
-function followPlan(d: Data, index: number, before: Entry, was: News['event'], now: News['event'], news: News[]) {
-  const { id, goal } = before
-  const key = keyOf(before)
+/** What wrong results said about the exercise itself goes, unless another result said it too; what the right ones say comes. */
+function followPlan(d: Data, { id, ...entry }: Entry, changes: Change[]) {
+  const key = keyOf({ id, ...entry })
   let { notices } = d
   let plan = d.plan!
-  let moved = goal?.moved ?? []
-  if (was && was !== now && !eventsOf(d.sessions.slice(index + 1), d, key).includes(was)) {
-    const earlier = was === 'offerHarder' && eventsOf(d.sessions.slice(0, index), d, key).includes(was)
-    if (!earlier) notices = notices.filter(n => n.from !== id || n.kind !== was)
-    if (was === 'easier') {
-      if (!hurts(d.profile!, byId[id]) && !d.swappedOut.includes(id)) plan = putBack(plan, id, moved)
-      moved = []
-    }
-  }
-  for (const { event, date, goal: later } of news) {
-    if (!event || (!later && event === was)) continue
-    const next = react({ ...d, plan }, id, event, date)
+  const moves = changes.map(c => c.moved)
+  changes.forEach(({ at, was, now }, n) => {
+    if (!was || was === now) return
+    const others = d.sessions.slice(was === 'easier' ? at + 1 : 0)
+    if (eventsOf(others, d, key).includes(was)) return
+    notices = notices.filter(x => x.from !== id || x.kind !== was)
+    if (was !== 'easier') return
+    if (!hurts(d.profile!, byId[id]) && !d.swappedOut.includes(id)) plan = putBack(plan, id, moves[n])
+    moves[n] = []
+  })
+  changes.forEach(({ at, was, now }, n) => {
+    if (!now || was === now) return
+    const next = react({ ...d, plan }, id, now, d.sessions[at].date)
     plan = next.plan
-    if (later) later.moved = next.moved
-    else moved = next.moved
-    if (next.notices.length) notices = [...notices.filter(n => n.from !== id), ...next.notices]
-  }
-  return { plan, notices, moved }
+    moves[n] = next.moved
+    if (next.notices.length) notices = [...notices.filter(x => x.from !== id), ...next.notices]
+  })
+  changes.forEach(({ goal }, n) => { if (goal) goal.moved = moves[n] })
+  return { plan, notices, moved: moves[0] }
 }
 
 /** What a later workout would have asked for, had the target before it been right. */
@@ -162,16 +161,11 @@ function rebased(d: Data, index: number, e: Entry, was: Target | null, now: Targ
 const eventsOf = (sessions: Session[], d: Data, key: string) => sessions.flatMap(s =>
   s.entries.filter(e => e.goal && keyOf(e) === key).map(e => resultFor(d, e, s.date)?.event))
 
-/**
- * Sets ticked in the workout in progress keep the numbers they were done with; the others follow the correction.
- * What was reached under a lower goal still counts, and a goal that was too high does not stay.
- */
+/** Sets ticked in the workout in progress keep the numbers they were done with; its goal and the other sets follow the correction. */
 function keepTicked(before: Data, after: Data, ids: string[], today: string): Data {
   const draft = draftOn(before, today)
   if (!draft || after.draft !== draft) return after
-  // Numbers kept by an earlier correction are not what the workout asks for now.
-  const bare = (x?: DraftItem) => x && (({ reps: _r, value: _v, prescribed: _p, warmPlan: _w, ...rest }) => rest)(x)
-  const now = todaysWorkout({ ...after, draft: { ...draft, items: Object.fromEntries(Object.entries(draft.items).map(([k, x]) => [k, bare(x)])) } }, today).items
+  const now = todaysWorkout(after, today).items
   return todaysWorkout(before, today).items.reduce((d, i) => {
     const next = now.find(x => x.index === i.index)
     const edit = draft.items[i.index]
@@ -183,17 +177,17 @@ function keepTicked(before: Data, after: Data, ids: string[], today: string): Da
 
 function workKept(i: Item, next: Item): Partial<DraftItem> {
   const loaded = isLoaded(i.ex)
-  const ticked = i.work.some(s => s.done)
-  const amount = (reps: number, value: number) => Math.max(1, Math.round(reps || (loaded ? CARRY_SECONDS : value)))
-  const reps = ticked ? Math.min(i.reps, next.reps) : next.reps
-  const value = ticked && !loaded ? Math.min(i.value, next.value) : next.value
-  return {
-    ...(ticked && { prescribed: Math.min(i.prescribed, next.prescribed), ...(loaded ? { reps } : { value }) }),
-    work: i.work.map(({ weight, ...s }) => s.done ? { ...s, ...(loaded && { weight: weight ?? i.value }) } : {
-      ...s, amount: s.amount === amount(i.reps, i.value) ? amount(reps, value) : s.amount,
-      ...(weight !== undefined && weight !== i.planned && { weight }),
-    }),
+  const amount = ({ reps, value }: Item) => Math.max(1, Math.round(reps || (loaded ? CARRY_SECONDS : value)))
+  const work = i.work.map(({ weight, ...s }) => s.done ? { ...s, ...(loaded && { weight: weight ?? i.value }) } : {
+    ...s, amount: s.amount === amount(i) ? amount(next) : s.amount,
+    ...(weight !== undefined && weight !== i.planned && { weight }),
+  })
+  // Another number of sets asked for shows as rows, unless the exercise is finished or its rows were changed by hand.
+  if (!i.done && work.length === i.prescribed) {
+    while (work.length < next.prescribed) work.push({ amount: amount(next), done: false })
+    while (work.length > next.prescribed && !work.at(-1)!.done) work.pop()
   }
+  return { work }
 }
 
 /** Warm-up sets already done, then what is left of the ones for the corrected weight. */

@@ -163,13 +163,16 @@ test('a workout logged as history only never changes the next weight', () => {
   expect(correct(saved, 'bench-press', sets([6, 50], [6, 50])).targets).toEqual(today.targets)
 })
 
-test('sets already ticked today still count after an older workout is corrected upwards', () => {
-  const d = log('bench-press', sets([6, 40], [6, 40]), undefined, oneDay())
-  const ticked = edit(d, 'bench-press', { done: true, feedback: 'easy' }, D)
-  const right = correct(ticked, 'bench-press', sets([7, 40], [7, 40]))
-  expect(right.targets[KEY].reps).toBe(8)
-  expect(parseData(JSON.stringify(right)).ok).toBe(true)
-  expect(done(right, D).targets[KEY].value).toBe(42.5)
+test('correcting an older workout halfway through today ends as if it had been typed right', () => {
+  for (const [wrong, right] of [[6, 7], [7, 6]] as const) {
+    const start = (reps: number) => log('bench-press', sets([reps, 40], [reps, 40]), undefined, oneDay())
+    const today = edit(start(wrong), 'bench-press', { work: [...sets([7, 40]), { amount: wrong + 1, done: false }] }, D)
+    const fixed = correct(today, 'bench-press', sets([right, 40], [right, 40]))
+    expect(parseData(JSON.stringify(fixed)).ok).toBe(true)
+    expect(find(fixed, 'bench-press', D).work.map(s => s.amount)).toEqual([7, right + 1])
+    const finished = (d: Data) => done(edit(d, 'bench-press', { work: sets([7, 40], [7, 40]) }, D), D).targets
+    expect(finished(fixed)).toEqual(finished(start(right)))
+  }
 })
 
 test('older saves: a short bodyweight set or a fix of reps alone does not lower the next workout', () => {
@@ -327,12 +330,12 @@ test('two corrections in a row do not make a known exercise new again', () => {
   expect(fixed.targets[KEY].sessions).toBe(4)
 })
 
-test('one ticked bodyweight set keeps today’s number after an older workout is corrected upwards', () => {
+test('unticking a set and correcting twice leave no old number in today’s workout', () => {
   const d = log(PUSH, sets([10], [1]), undefined, oneDay({ targets: { [PUSH]: at(10, { good: 1 }) } }))
   const today = edit(d, PUSH, { work: [...sets([10]), { amount: 10, done: false }] }, D)
   const fixed = correct(today, PUSH, sets([10], [10]))
-  expect(fixed.targets[PUSH].value).toBe(11)
-  expect(find(fixed, PUSH, D)).toMatchObject({ value: 10, work: [{ amount: 10 }, { amount: 10 }] })
+  expect(find(fixed, PUSH, D)).toMatchObject({ value: 11, work: [{ amount: 10 }, { amount: 11 }] })
+  expect(correct(fixed, PUSH, sets([10], [1])).draft!.items).toEqual(today.draft!.items)
 })
 
 test('a swap caused by a typo goes back whatever the level, but not in a plan made since', () => {
@@ -388,14 +391,26 @@ test('a wrong correction can be put right although a later workout counted becau
   expect(parseData(JSON.stringify(back)).ok).toBe(true)
 })
 
-test('the sets asked for when the first was ticked stay enough', () => {
-  const start = { ...fresh({ targets: { [KEY]: at(40, { last: addDays(BEFORE, -65) }) } }) }
-  const first = log('bench-press', sets([6, 27.5], [1, 27.5]), undefined, start)
+test('another number of sets asked for shows in a half-done workout', () => {
+  const first = log('bench-press', sets([6, 27.5], [1, 27.5]), undefined, fresh({ targets: { [KEY]: at(40, { last: addDays(BEFORE, -65) }) } }))
   const other = done(editItem(first, 0, { done: true }, addDays(BEFORE, 1)), addDays(BEFORE, 1))
-  const asked = find(other, 'bench-press', D)
-  const today = edit(other, 'bench-press', { work: asked.work.map((s, i) => ({ ...s, done: i === 0 })) }, D)
-  const fixed = correct(today, 'bench-press', sets([6, 27.5], [6, 27.5]))
-  const after = done(edit(fixed, 'bench-press', { done: true }, D), D)
-  expect(after.sessions.at(-1)!.entries[0].goal!.missed).toBeUndefined()
-  expect(after.targets[KEY].last).toBe(D)
+  const today = edit(other, 'bench-press', { work: find(other, 'bench-press', D).work.map((s, i) => ({ ...s, done: i === 0 })) }, D)
+  const item = find(correct(today, 'bench-press', sets([6, 27.5], [6, 27.5])), 'bench-press', D)
+  expect(item.prescribed).toBe(3)
+  expect(item.work.map(s => s.done)).toEqual([true, false, false])
+})
+
+test('correcting an entry without a goal keeps what later workouts earned', () => {
+  const start = run(oneDay({ targets: { [KEY]: at(40, { reps: 7 }) } }), 'bench-press', [sets([7, 40], [7, 40])], [sets([8, 40], [8, 40])])
+  const { goal: _, ...old } = start.sessions[0].entries[0]
+  const d = { ...start, sessions: [{ ...start.sessions[0], entries: [old] }, start.sessions[1]] }
+  expect(correct(d, 'bench-press', sets([7, 40], [6, 40])).targets).toEqual(d.targets)
+})
+
+test('an offer that exists only because of a wrong correction goes with it', () => {
+  const id = 'incline-push-up'
+  const d = run(push(id, 10), id, [sets([20], [20])], [sets([16], [16]), 'easy'])
+  const wrong = correct(d, id, sets([12], [12]))
+  expect(wrong.notices).toHaveLength(1)
+  expect(correct(wrong, id, sets([20], [20])).notices).toEqual(d.notices)
 })
