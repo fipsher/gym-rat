@@ -27,6 +27,12 @@ export interface View {
   /** One set fewer than planned. */ easier: boolean
 }
 
+/** Longest time without a workout since that day. */
+const gapSince = (d: Data, last: string, date: string): number => {
+  const days = [last, ...d.sessions.map(s => s.date).filter(x => x > last && x <= date), date].sort()
+  return Math.max(0, ...days.slice(1).map((x, i) => daysBetween(days[i], x)))
+}
+
 /**
  * Longest gap between workouts since this exercise was last done, so a break also eases the second workout back.
  * 12 weeks without the exercise itself, after an injury for example, counts as the longest break.
@@ -35,17 +41,20 @@ function daysOff(d: Data, ex: Exercise, reps: number, date: string): number {
   const last = d.targets[targetKey(ex, reps)]?.last
     ?? Object.entries(d.targets).filter(([k]) => k.startsWith(`${ex.id}@`)).map(([, t]) => t.last).sort().at(-1)
   if (!last || last >= date) return 0 // a later date means the phone's clock was changed
-  const days = [last, ...d.sessions.map(s => s.date).filter(x => x > last && x <= date), date].sort()
-  return Math.max(daysBetween(last, date) >= 84 ? 56 : 0, ...days.slice(1).map((x, i) => daysBetween(days[i], x)))
+  return Math.max(daysBetween(last, date) >= 84 ? 56 : 0, gapSince(d, last, date))
 }
 
 /** What a workout on this date asks for: the last target, eased after a break. `low` and `high` are the rep range. */
 export function askedFor(d: Data, ex: Exercise, low: number, high: number, date: string, off = daysOff(d, ex, low, date)) {
-  const rest = afterBreak(ex, firstValue(d.profile!, ex, low, d.targets, date), off)
-  const reps = high > low && !rest.restart ? Math.min(high, Math.max(low, d.targets[targetKey(ex, low)]?.reps ?? low)) : low
+  const target = d.targets[targetKey(ex, low)]
+  // Claude knew of a break before its advice, so only the time since then eases the numbers. The start stays careful.
+  const since = target?.advised ? Math.min(off, target.advised < date ? gapSince(d, target.advised, date) : 0) : off
+  const { restart } = afterBreak(ex, 0, off)
+  const rest = afterBreak(ex, firstValue(d.profile!, ex, low, d.targets, date), since)
+  const reps = high > low && !rest.restart ? Math.min(high, Math.max(low, target?.reps ?? low)) : low
   const floor = roundDown(ex, rest.value)
   const planned = !ex.step ? rest.value : isHelp(ex) && floor < rest.value ? stepUp(ex, floor) : floor
-  return { planned, reps, restart: rest.restart, off }
+  return { planned, reps, restart, off }
 }
 
 const isFullBody = (day: DayName) => day === 'fullA' || day === 'fullB'

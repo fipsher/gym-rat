@@ -26,4 +26,5 @@ Calendar days, goals and painful areas stay with the owner.
 - Weights go to the exercise's own step and reps into its range. The screen shows the numbers after that.
 - Changes wait while a workout is in progress. A workout with nothing ticked follows the new plan and keeps its own choices for today.
 - `after` is the number of saved workouts. If it differs, the answer is for an older summary and the app says so.
+- A target from advice carries `advised`, the day it was set, until a workout counts for it. Correcting or logging an earlier workout leaves it alone, and only time off after that day eases it.
 - Undo is offered until the owner leaves Progress or changes the same things.

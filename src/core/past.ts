@@ -1,5 +1,6 @@
 import { isDate } from './dates'
 import { newDraft } from './draft'
+import { painful } from './pain'
 import { nextDay } from './schedule'
 import type { Data } from './types'
 import { finish } from './workout'
@@ -49,5 +50,8 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
     return { ...d, sessions, draft, undo: null }
   }
   const { undo: _, ...before } = d
-  return { ...result.data, targets: { ...d.targets, ...result.data.targets }, undo: before }
+  // Claude's advice is newer than this workout, unless the exercise hurt.
+  const hurt = painful(edited, date).map(m => m.item.ex.id)
+  const advised = Object.entries(d.targets).filter(([k, t]) => t.advised && !hurt.includes(k.split('@')[0]))
+  return { ...result.data, targets: { ...d.targets, ...result.data.targets, ...Object.fromEntries(advised) }, undo: before }
 }

@@ -262,12 +262,13 @@ export function EasierOffer() {
   const { data, update } = useData()
   const date = useToday()
   const draft = draftOn(data, date)
-  if (doneOn(data, date) || anyDone(draft)) return null
+  if (anyDone(draft)) return null
   const g = t.garmin
   if (current(data, date).easier) return <div className="tip">
     <p>{g.easierToday}</p>
     <button type="button" className="choice" onClick={() => update(d => setEasier(d, false, date))}>{g.backToPlanned}</button>
   </div>
+  if (doneOn(data, date)) return null
   const poor = store && store.answered !== date ? poorRecovery(store.days[date]) : null
   if (!poor?.length) return null
   return <div className="tip">

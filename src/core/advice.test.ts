@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { inProgress, outdated, parseAdvice, review, type Advice, type Change } from './advice'
+import { correctEntry, correctSession } from './correct'
 import { emptyData, parseData } from './data'
 import { addDays } from './dates'
 import { buildPlan } from './days'
 import { strongClimber } from './fixtures'
+import { pastWorkout, savePastWorkout } from './past'
 import { at, D, done, editItem, fresh, item, planned, setEasier, setShort, shown, sets, swapToday, tick } from './testing'
 import type { Data } from './types'
 import { previewWorkout, todaysWorkout } from './view'
@@ -30,6 +32,9 @@ describe('reading an answer', () => {
     expect(parseAdvice('{“gymRat”:\u00a01, “changes”: []}').ok).toBe(true)
     const parsed = parseAdvice('{"changes":[{"day":"fullA","exercise":"plank","swapFor":null,"seconds":35}],"gymRat":1}')
     expect(parsed).toMatchObject({ ok: true, advice: { changes: [{ seconds: 35 }] } })
+  })
+  test('with braces around it and gymRat not first', () => {
+    expect(parseAdvice(`Hi {name}, {"note":"a } b","gymRat":1,"changes":[]} and use {x} later`)).toMatchObject({ ok: true, advice: { note: 'a } b' } })
   })
   test.each([
     ['', 'none'], ['Rest well this week.', 'none'], ['{"a":1}', 'none'], ['{"gymRat": 1, "changes": [', 'invalid'],
@@ -84,9 +89,10 @@ describe('changes', () => {
     }
     expect(problem(d, { gymRat: 1, changes: [{ day: 'chest', exercise: BENCH, sets: 2 }] })).toBe('notInPlan')
   })
-  test('two changes to one exercise cannot add up to a leap', () => {
+  test('a second change of the same weight is refused', () => {
     const a = advice({ exercise: BENCH, weight: 45 }, { exercise: BENCH, weight: 55 })
-    expect(problem(base(), a, 1)).toBe('tooMuch')
+    expect(problem(base(), a, 1)).toBe('twice')
+    expect(item(apply(base(), a), BENCH).value).toBe(45)
   })
   test('with help, less is harder', () => {
     const d = base({ targets: { 'assisted-pull-up@6': at(40) } })
@@ -154,4 +160,60 @@ test('every exercise of every plan can take its own numbers back', () => {
     for (const day of d.plan!.days) for (const i of day.items)
       expect(problem(d, { gymRat: 1, changes: [{ day: day.theme, exercise: i.id!, sets: 5 }] })).toBeNull()
   }
+})
+
+describe('advice next to what the app already does', () => {
+  const heavier = advice({ exercise: BENCH, weight: 45, reps: 6 })
+  const target = (d: Data) => d.targets[`${BENCH}@6`]
+
+  test('correcting the workout before it leaves the advice alone; correcting the one after it does not', () => {
+    const first = done(tick(base(), BENCH))
+    const advised = apply(first, advice({ exercise: BENCH, weight: 45, reps: 6 }))
+    const fix = (d: Data, index: number, amount: number) =>
+      correctSession(d, index, d.sessions[index].entries.map(e => correctEntry(e, Array.from({ length: e.sets }, () => ({ amount, weight: e.value, done: true })))), D)
+    expect(target(fix(advised, 3, 5))).toMatchObject({ value: 45, reps: 6 })
+    const both = done(tick({ ...advised, sessions: [...advised.sessions, { date: D, day: 'fullB', entries: [] }] }, BENCH))
+    expect(target(both)).toMatchObject({ value: 45, reps: 7 })
+    expect(target(both).advised).toBeUndefined()
+    expect(target(fix(both, 5, 8))).toMatchObject({ value: 47.5, reps: 6 }) // top of the range
+    expect(target(fix(both, 3, 5))).toEqual(target(both))
+  })
+  test('logging an earlier day leaves the advice alone, also for an exercise without a target', () => {
+    const d = { ...apply({ ...fresh(), weeks: [] }, advice({ exercise: BENCH, weight: 35 })) }
+    const yesterday = addDays(D, -1)
+    const edited = pastWorkout(d, yesterday, D)!
+    const saved = savePastWorkout(d, editItem(edited, BENCH, { done: true }, yesterday), D)
+    expect(saved.sessions).toHaveLength(1)
+    expect(target(saved)).toMatchObject({ value: 35 })
+  })
+  test('a careful start after a long break stays, at the advised weight', () => {
+    const d: Data = {
+      ...emptyData('en'), profile: strongClimber, plan: buildPlan(strongClimber, 4, [], D), targets: { [`${BENCH}@6`]: at(60, { last: addDays(D, -70) }) },
+      sessions: [{ date: addDays(D, -70), day: 'shouldersArms', entries: [] }],
+    }
+    expect(item(d, BENCH)).toMatchObject({ value: 40, sets: 2 })
+    const data = apply(d, { gymRat: 1, changes: [{ day: 'chest', exercise: BENCH, weight: 45, reps: 7 }] })
+    expect(item(data, BENCH)).toMatchObject({ value: 45, sets: 2, reps: 7 })
+    expect(item(data, BENCH, addDays(D, 20)).value).toBe(40) // another break counts again
+  })
+  test('a weight shared by two days is named', () => {
+    const d: Data = { ...fresh(), plan: { ...fresh().plan!, days: fresh().plan!.days.map(x => ({ ...x, items: fresh().plan!.days[0].items })) } }
+    expect(review(d, heavier, D).rows[0]).toMatchObject({ also: ['fullB'] })
+    expect(review(d, advice({ exercise: BENCH, sets: 2 }), D).rows[0]).toMatchObject({ also: [] })
+  })
+  test('an offer to make the same swap goes', () => {
+    const d = base({ notices: [{ kind: 'variant', from: BENCH, to: 'dumbbell-bench-press' }] })
+    expect(apply(d, heavier).notices).toHaveLength(1)
+    expect(apply(d, advice({ exercise: BENCH, swapFor: 'dumbbell-bench-press' })).notices).toEqual([])
+  })
+  test('a typed weight between steps is kept when only the reps change', () => {
+    const d = base({ targets: { [`${BENCH}@6`]: at(41, { reps: 7 }) } })
+    expect(item(apply(d, advice({ exercise: BENCH, weight: 41, reps: 8 })), BENCH)).toMatchObject({ value: 41, reps: 8 })
+  })
+  test('what was typed for today stays unless the advice is about it', () => {
+    const d = editItem(editItem(base(), BENCH, { value: 44 }), 'squat', { value: 30 })
+    const data = apply(d, heavier)
+    expect(item(data, 'squat').value).toBe(30)
+    expect(item(data, BENCH).value).toBe(45)
+  })
 })

@@ -58,7 +58,7 @@ export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
 export type Feedback = 'easy' | 'good' | 'hard' | 'failed' | 'pain'
 /** reps: current reps inside the range of a loaded exercise; missing means the bottom. */
-export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number }
+export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number; /** Day Claude's advice set it, until a workout counts for it. */ advised?: string }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
 export type WeekDays = Record<Activity, number[]> // 0 = Monday
 export interface Week { from: string; days: WeekDays }

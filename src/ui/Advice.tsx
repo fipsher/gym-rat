@@ -74,6 +74,7 @@ function Changes({ advice, onCancel, onApplied }: { advice: Advice; onCancel(): 
       <b>{swapFor && swapFor !== exercise ? c.swap(name(exercise), name(swapFor)) : name(exercise)}</b>
       <small className="muted">{themes[day as Theme] ?? day}</small>
       {'after' in r ? <span>{show(r.before)} → {show(r.after)}</span> : <span>{c.problem[r.problem]}</span>}
+      {'also' in r && r.also.length > 0 && <small>{c.also(r.also.map(x => t.theme[x]).join(', '))}</small>}
       {why && <small className="muted">{why}</small>}
     </span>
   }

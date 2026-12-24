@@ -249,13 +249,15 @@ export const en = {
     outdated: 'Your workouts have changed since you copied this summary, so the numbers may be old. A new summary gives better advice.',
     busy: 'You have a workout in progress. Finish it first, then apply the changes.',
     nothing: 'Claude suggests no changes. Go on with your plan.', apply: 'Apply to my plan',
-    easier: 'Next workout: one set fewer for each exercise', easierNext: 'One set fewer than usual this time, as you chose with Claude’s advice.',
+    easier: 'Next workout: one set fewer for each exercise', easierNext: 'One set fewer than usual in this workout.',
+    also: (days: string) => `Also changes: ${days}.`,
     swap: (from: string, to: string) => `${from} → ${to}`,
     problem: {
       notInPlan: 'This exercise is not in that day of your plan.', unknown: 'The app does not have the exercise Claude chose.',
       already: 'The new exercise is already in that day.', hurts: 'The new exercise loads one of your painful areas.',
       swappedOut: 'You swapped the new exercise out before. You can allow it again in Me.', sets: 'Too many sets. The most is 5.',
       unit: 'The numbers do not fit this exercise.', tooMuch: 'Too big a jump from your plan.', same: 'Your plan already has this.',
+      twice: 'Another change already sets this. The exercise has one weight for all its days.',
     },
     applied: 'Your plan is updated. Today and Calendar show the new workouts.', undo: 'Undo these changes', undone: 'The changes are undone.',
     ask: (workouts: number) => `You coach me through my gym app, Gym Rat. I will paste your answer into the app, and the app will change my plan. Use only the data below.
@@ -277,6 +279,7 @@ Rules:
 - One entry for each exercise that changes. Leave out every field that stays as it is. Write decimals with a point, such as 62.5.
 - Copy "day" and "exercise" exactly from MY PLAN. Each exercise there says which numbers it takes.
 - "swapFor" replaces the exercise in that day. Choose it from the list below the plan. The numbers are then for the new exercise.
+- An exercise with the same rep range on several days has one weight and rep target for all of them. Change it once.
 - Changes stay in the plan for all later workouts, and the app goes on raising weights from there after good workouts.
 - The app refuses anything more than 25% harder than the plan, unless it is only one or two steps.`,
     me: 'ABOUT ME', about: (age: string, sex: string, weight: string) => `Age ${age}, ${sex.toLowerCase()}, ${weight}.`,

@@ -6,7 +6,7 @@ import { anyDone, draftOn } from './draft'
 import { canPutBack } from './pain'
 import { has } from './plan'
 import { hurts } from './select'
-import type { Data, Draft, Exercise, PlanItem, Target, TrainingDay } from './types'
+import type { Data, Draft, Exercise, PlanItem, Target, Theme, TrainingDay } from './types'
 import { plannedAt } from './view'
 
 /** One exercise of one training day. A field left out stays as it is. */
@@ -28,34 +28,44 @@ const adviceShape = shape({
   }))(v) && (v as unknown[]).length <= 60,
 })
 
-/** Claude writes null for a field it leaves out now and then. */
-const parseJson = (json: string): unknown => {
-  try { return JSON.parse(json, (_, v: unknown) => v ?? undefined) } catch { return undefined }
+/** The JSON object that begins at this brace, if it is a whole one. Claude writes null for a field it leaves out now and then. */
+function objectAt(text: string, start: number): unknown {
+  let depth = 0, quoted = false
+  for (let i = start; i < text.length; i++) {
+    const x = text[i]
+    if (quoted) {
+      if (x === '\\') i++
+      else if (x === '"') quoted = false
+    } else if (x === '"') quoted = true
+    else if (x === '{') depth++
+    else if (x === '}' && --depth === 0) {
+      try { return JSON.parse(text.slice(start, i + 1), (_, v: unknown) => v ?? undefined) } catch { return undefined }
+    }
+  }
+  return undefined
 }
+
+/** The form in the summary, which may still be on the clipboard, has <placeholders>. */
+const isForm = (text: string) => /:\s*"?</.test(text)
 
 /** Finds the answer in whatever was copied: the code block alone or the whole reply. The last one counts. */
 export function parseAdvice(pasted: string): ParsedAdvice {
-  const starts = [...pasted.matchAll(/\{\s*["“”]gymRat/g)].map(m => m.index).reverse()
-  let empty = true
-  for (const start of starts.length ? starts : [pasted.indexOf('{')]) {
-    if (start < 0) continue
-    const block = pasted.slice(start).split('```')[0]
-    const json = block.slice(0, block.lastIndexOf('}') + 1)
-    // Some apps turn quotes and spaces into typographic ones when copying.
-    const v = parseJson(json) ?? parseJson(json.replace(/[“”„]/g, '"').replace(/\u00a0/g, ' '))
-    // The form in the summary itself, which may still be on the clipboard, has <placeholders>.
-    if (v !== undefined || !/:\s*"?</.test(block)) empty = false
-    if (!isObject(v) || typeof v.gymRat !== 'number') continue
-    if (v.gymRat > 1) return { ok: false, reason: 'newerVersion' }
-    return adviceShape(v) ? { ok: true, advice: v as unknown as Advice } : { ok: false, reason: 'invalid' }
+  // Some apps turn quotes and spaces into typographic ones when copying.
+  for (const text of [pasted, pasted.replace(/[“”„]/g, '"').replace(/\u00a0/g, ' ')]) {
+    for (const { index } of [...text.matchAll(/\{/g)].reverse()) {
+      const v = objectAt(text, index)
+      if (!isObject(v) || typeof v.gymRat !== 'number') continue
+      if (v.gymRat > 1) return { ok: false, reason: 'newerVersion' }
+      return adviceShape(v) ? { ok: true, advice: v as unknown as Advice } : { ok: false, reason: 'invalid' }
+    }
   }
-  return { ok: false, reason: starts.length && !empty ? 'invalid' : 'none' }
+  return { ok: false, reason: pasted.split(/["“”„]gymRat/).slice(1).some(x => !isForm(x)) ? 'invalid' : 'none' }
 }
 
 /** Why a change cannot be made. */
-export type Problem = 'notInPlan' | 'unknown' | 'already' | 'hurts' | 'swappedOut' | 'sets' | 'unit' | 'tooMuch' | 'same'
+export type Problem = 'notInPlan' | 'unknown' | 'already' | 'hurts' | 'swappedOut' | 'sets' | 'unit' | 'tooMuch' | 'twice' | 'same'
 export interface Numbers { id: string; sets: number; reps: number; value: number }
-export type Row = { change: Change } & ({ problem: Problem } | { before: Numbers; after: Numbers })
+export type Row = { change: Change } & ({ problem: Problem } | { before: Numbers; after: Numbers; /** Other days that share the weight. */ also: Theme[] })
 
 export const MOST_SETS = 5
 
@@ -78,7 +88,7 @@ function numbersFor({ ex, low, high, value, reps }: Planned, c: Change): { value
   const ranged = high > low
   if (isLoaded(ex)) {
     if (c.seconds !== undefined || (c.reps !== undefined && !ranged && c.reps !== low)) return null
-    const load = c.weight === undefined ? value : roundNearest(ex, c.weight)
+    const load = c.weight === undefined || c.weight === value ? value : roundNearest(ex, c.weight)
     // A new weight starts at the bottom of the range, as it does when the app itself raises one.
     const wanted = c.reps ?? (load === value ? reps : low)
     return { value: load, reps: ranged ? Math.min(high, Math.max(low, wanted)) : reps }
@@ -97,16 +107,21 @@ function placeFor(d: Data, day: TrainingDay, index: number, c: Change): { proble
   return { place: { ...(swapped ? fillPlace(old, to) : old), id: to, ...(c.sets !== undefined && { sets: c.sets }) } }
 }
 
-function newTarget({ low, high, off }: Planned, next: { value: number; reps: number }, old: Target | undefined, date: string): Target {
+function newTarget({ low, high }: Planned, next: { value: number; reps: number }, old: Target | undefined, date: string): Target {
   return {
-    value: next.value, good: 0, hard: 0, sessions: old?.sessions ?? 0,
-    // Claude saw the weight already eased after a break, so it must not be eased again.
-    last: old && off < 14 ? old.last : date, ...(high > low && { reps: next.reps }),
+    value: next.value, good: 0, hard: 0, sessions: old?.sessions ?? 0, last: old?.last ?? date, advised: date, ...(high > low && { reps: next.reps }),
   }
 }
 
-/** `start` is the data before any of the changes, so that two changes cannot add up to a leap. */
-function applyChange(d: Data, start: Data, c: Change, date: string): { problem: Problem } | { data: Data; before: Numbers; after: Numbers } {
+/** Days with the same exercise and rep range have one target. */
+const daysWith = (d: Data, key: string, date: string) => d.plan!.days.filter(x => x.items.some(i => {
+  if (!i.id) return false
+  const { ex, low } = plannedAt(d, x.theme, { ...i, id: i.id }, date)
+  return targetKey(ex, low) === key
+})).map(x => x.theme)
+
+/** `set` holds the targets that earlier changes set: a second change would silently replace the first. */
+function applyChange(d: Data, set: ReadonlySet<string>, c: Change, date: string): { problem: Problem } | { data: Data; before: Numbers; after: Numbers; also: Theme[]; key?: string } {
   const day = d.plan!.days.find(x => x.theme === c.day)
   const index = day?.items.findIndex(i => i.id === c.exercise) ?? -1
   if (!day || index < 0) return { problem: 'notInPlan' }
@@ -116,13 +131,15 @@ function applyChange(d: Data, start: Data, c: Change, date: string): { problem: 
   const now = plannedAt(d, day.theme, place, date)
   const next = numbersFor(now, c)
   if (!next) return { problem: 'unit' }
-  if (next.value !== now.value && tooMuch(now.ex, plannedAt(start, day.theme, place, date).value, next.value)) return { problem: 'tooMuch' }
+  if (next.value !== now.value && tooMuch(now.ex, now.value, next.value)) return { problem: 'tooMuch' }
 
   const was = plannedAt(d, day.theme, { ...day.items[index], id: c.exercise }, date)
   const moved = next.value !== now.value || next.reps !== now.reps
   if (place.id === c.exercise && now.sets === was.sets && !moved) return { problem: 'same' }
   const key = targetKey(now.ex, now.low)
+  if (moved && set.has(key)) return { problem: 'twice' }
   return {
+    ...(moved && { key }), also: moved ? daysWith(d, key, date).filter(x => x !== day.theme) : [],
     before: { id: c.exercise, sets: was.sets, reps: was.reps, value: was.value },
     after: { id: place.id, sets: now.sets, ...next },
     data: {
@@ -132,12 +149,19 @@ function applyChange(d: Data, start: Data, c: Change, date: string): { problem: 
   }
 }
 
-/** Today's workout with nothing ticked follows the new plan, but keeps its own choices: short, easier and swaps for today. */
-function follow(d: Data, draft: Draft | null): Draft | null {
+/** Nothing about this exercise differs between the two. */
+const untouched = (before: Data, after: Data, id: string) => Object.keys(after.targets).every(k => k.split('@')[0] !== id || after.targets[k] === before.targets[k])
+
+/** Today's workout with nothing ticked follows the new plan, but keeps what was chosen or typed for today where that still fits. */
+function follow(before: Data, d: Data, draft: Draft | null): Draft | null {
   const day = d.plan!.days.find(x => x.theme === draft?.day)
   if (!draft || !day) return null
-  const items = Object.entries(draft.items).flatMap(([i, x]) =>
-    x?.swap && day.items[+i]?.id === draft.workout[+i].id && !has(day, x.swap) ? [[i, { done: false, swap: x.swap }]] : [])
+  const items = Object.entries(draft.items).flatMap(([i, x]) => {
+    const old = draft.workout[+i], now = day.items[+i]
+    if (!x || now?.id !== old.id || (x.swap && has(day, x.swap))) return []
+    if (now.sets === old.sets && untouched(before, d, x.swap ?? old.id ?? '')) return [[i, x]]
+    return x.swap ? [[i, { done: false, swap: x.swap }]] : []
+  })
   return { ...draft, workout: day.items, items: Object.fromEntries(items) }
 }
 
@@ -150,19 +174,25 @@ export const outdated = (d: Data, a: Advice) => a.after !== undefined && a.after
 /** What each change does, and the data with all of them made except those in `skip`. */
 export function review(d: Data, advice: Advice, date: string, skip: ReadonlySet<number | 'easier'> = new Set()): { rows: Row[]; easier: boolean; data: Data } {
   let next = d
+  const set = new Set<string>()
   const rows = advice.changes.map((change, i): Row => {
-    const result = applyChange(next, d, change, date)
+    const result = applyChange(next, set, change, date)
     if ('problem' in result) return { change, problem: result.problem }
-    if (!skip.has(i)) next = result.data
-    return { change, before: result.before, after: result.after }
+    if (!skip.has(i)) {
+      next = result.data
+      if (result.key) set.add(result.key)
+    }
+    return { change, before: result.before, after: result.after, also: result.also }
   })
   const draft = draftOn(d, date)
   const easier = !!advice.easier && !d.easierNext && !draft?.easier
   if (easier && !skip.has('easier')) next = { ...next, easierNext: true }
   if (next === d) return { rows, easier, data: d }
 
-  const planned = (id: string) => next.plan!.days.some(x => has(x, id))
-  const notices = next.notices.filter(n => (n.kind === 'pain' && n.from !== n.to ? canPutBack(next, n) : n.kind === 'rotated' || planned(n.from) || planned(n.to)))
-  const followed = follow(next, draft)
+  const { days } = next.plan!
+  const notices = next.notices.filter(({ kind, from, to }) =>
+    kind === 'variant' || kind === 'offerHarder' ? days.some(x => has(x, from) && !has(x, to))
+      : kind === 'pain' && from !== to ? canPutBack(next, { kind, from, to }) : days.some(x => has(x, to)))
+  const followed = follow(d, next, draft)
   return { rows, easier, data: { ...next, notices, undo: null, draft: followed && next.easierNext ? { ...followed, easier: true } : followed } }
 }
