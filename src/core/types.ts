@@ -58,7 +58,7 @@ export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
 export type Feedback = 'easy' | 'good' | 'hard' | 'failed' | 'pain'
 /** reps: current reps inside the range of a loaded exercise; missing means the bottom. */
-export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number }
+export interface Target { value: number; good: number; hard: number; sessions: number; last: string; reps?: number; /** Day Claude's advice set it, until a workout counts for it. */ advised?: string }
 export type Activity = 'gym' | 'climbing' | 'dance' | 'sport'
 export type WeekDays = Record<Activity, number[]> // 0 = Monday
 export interface Week { from: string; days: WeekDays }
@@ -87,7 +87,7 @@ export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights
 export interface Draft {
   /** Day it was begun. */ date: string
   day: DayName; short: boolean; profile: Profile; workout: PlanItem[]
-  /** One set fewer after poor recovery. */ easier?: true
+  /** One set fewer, after poor recovery or on Claude's advice. */ easier?: true
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }
@@ -115,6 +115,8 @@ export interface Data {
   weighReminded?: string
   steps?: Record<string, number>
   timerMuted?: boolean
+  /** The next workout has one set fewer; finishing it clears this. */
+  easierNext?: true
   undo: Omit<Data, 'undo'> | null
   notices: Notice[]
 }

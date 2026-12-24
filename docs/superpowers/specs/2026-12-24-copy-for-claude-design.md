@@ -12,7 +12,7 @@ The owner wants recommendations from Claude based on their workouts and Garmin n
 - **Shown only when a Garmin key is connected.** The owner's girlfriend uses the app without Garmin and must not see anything new.
 - The Garmin key is never in the text.
 - The text includes other Garmin recordings, such as climbing and dance.
-- Claude's advice changes nothing in the app.
+- Claude's advice changes nothing in the app. *Replaced the same day: see 2026-12-24-claude-feedback-loop-design.md.*
 
 ## Approaches
 

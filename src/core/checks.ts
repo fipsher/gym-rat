@@ -30,7 +30,7 @@ export const profile = shape({
   style: oneOf('stronger', 'shape'), experience: oneOf(0, 1, 2, 3), pain: list(oneOf(...PAINS)), known: record(exercise, num),
 })
 
-const target = shape({ value: num, good: num, hard: num, sessions: num, last: isDate, reps: maybe(num) })
+const target = shape({ value: num, good: num, hard: num, sessions: num, last: isDate, reps: maybe(num), advised: maybe(isDate) })
 
 /** What versions 1 and 2 store in the same way. */
 export const common = {

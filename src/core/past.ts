@@ -1,5 +1,8 @@
+import { byId } from './catalogue'
 import { isDate } from './dates'
+import { targetKey } from './dose'
 import { newDraft } from './draft'
+import { painful } from './pain'
 import { nextDay } from './schedule'
 import type { Data } from './types'
 import { finish } from './workout'
@@ -49,5 +52,12 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
     return { ...d, sessions, draft, undo: null }
   }
   const { undo: _, ...before } = d
-  return { ...result.data, targets: { ...d.targets, ...result.data.targets }, undo: before }
+  // Advice given after that day stands, unless the exercise hurt. A later correction must not touch it either.
+  const hurt = painful(edited, date).map(m => m.item.ex.id)
+  const advised = Object.entries(d.targets).filter(([k, t]) => t.advised && t.advised > date && !hurt.includes(k.split('@')[0]))
+  const kept = Object.fromEntries(advised)
+  const sessions = result.data.sessions.with(-1, {
+    ...session, entries: session.entries.map((e, i) => (targetKey(byId[e.id], e.low ?? e.reps) in kept ? entries[i] : e)),
+  })
+  return { ...result.data, sessions, targets: { ...d.targets, ...result.data.targets, ...kept }, undo: before }
 }

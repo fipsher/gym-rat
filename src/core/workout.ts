@@ -55,7 +55,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
   const { undo: _, ...before } = d
   return {
     data: {
-      ...d, plan, targets, swappedOut, draft: null, undo: before,
+      ...d, plan, targets, swappedOut, draft: null, undo: before, ...(d.draft?.easier && { easierNext: undefined }),
       notices: [...eased.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
         date, day,
@@ -68,7 +68,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
 /** Takes back only what finishing changed, so calendar or measurement edits made since then stay. */
 export function undoFinish(d: Data): Data {
   if (!d.undo) return d
-  const { plan, targets, draft, notices, swappedOut } = d.undo
+  const { plan, targets, draft, notices, swappedOut, easierNext } = d.undo
   // Only finish adds sessions; dropping the newest keeps recordings attached to older ones since.
-  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, swappedOut: d.swappedOut.filter(id => swappedOut.includes(id)), undo: null }
+  return { ...d, plan: plan && { ...plan, extrasSince: d.plan!.extrasSince, mainSince: d.plan!.mainSince }, targets, sessions: d.sessions.slice(0, -1), draft, notices, swappedOut: d.swappedOut.filter(id => swappedOut.includes(id)), easierNext, undo: null }
 }

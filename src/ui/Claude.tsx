@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
+import { MOST_SETS } from '../core/advice'
+import { exercises } from '../core/catalogue'
 import { addDays, ageOn, daysBetween } from '../core/dates'
 import { draftOn } from '../core/draft'
 import type { GarminActivity } from '../core/garmin'
+import { isHelp, isLoaded } from '../core/dose'
 import { activitiesOn, dayOn } from '../core/schedule'
-import { previewWorkout, todaysWorkout } from '../core/view'
+import { hurts } from '../core/select'
+import type { TrainingDay } from '../core/types'
+import { plannedAt, previewWorkout, todaysWorkout } from '../core/view'
 import { useGarmin, type GarminError } from '../garmin'
 import { useT } from '../i18n'
 import { useData } from '../store'
+import { PasteAdvice } from './Advice'
 import { useDose, useToday } from './common'
 import { CARDS, useSummary, value } from './Garmin'
 
@@ -21,6 +27,18 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
   const dose = useDose()
   const summary = useSummary()
   const c = t.claude, g = t.garmin
+
+  /** A day as "changes" must name it, with the numbers each exercise takes. */
+  const planOf = ({ theme, items }: TrainingDay) => [
+    `- "${theme}": ${t.theme[theme]}`,
+    ...items.flatMap(i => {
+      if (!i.id) return []
+      const { ex: e, sets, reps, value: load, low, high } = plannedAt(data, theme, { ...i, id: i.id }, now)
+      const range = high > low ? `reps ${low}–${high}` : ''
+      const takes = [`sets 1–${MOST_SETS}`, ...(isLoaded(e) ? [`weight${isHelp(e) ? ` (${t.exercise.help})` : ''}`, range] : [e.kind === 'W' ? 'reps' : 'seconds'])]
+      return `  - "${i.id}": ${ex(i.id).name}, ${dose(i.id, sets, reps, load)}; ${c.takes} ${takes.filter(Boolean).join(', ')}`
+    }),
+  ].join('\n')
 
   return () => {
     const p = data.profile!
@@ -60,7 +78,7 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
     const on = draftOn(data, now) ? undefined : days(60).map(i => addDays(now, i)).find(d => dayOn(data, d, now) !== null)
     const next = on ? previewWorkout(data, dayOn(data, on, now)!, on, now) : todaysWorkout(data, now)
     return [
-      c.ask,
+      c.ask(data.sessions.length),
       [
         `${t.tabs.today}: ${format(now, 'day')}`,
         c.me,
@@ -78,7 +96,10 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
         ...next.items.map(i => `- ${ex(i.ex.id).name}: ${dose(i.ex.id, i.sets, i.reps, i.value, i.work.map(s => s.amount), i.work.map(s => s.weight ?? i.value))}`),
         ...(next.lighter.some(x => x !== 'legs') ? [t.today.lighter.pull] : []),
         ...(next.lighter.includes('legs') ? [t.today.lighter.legs] : []),
+        ...(next.easier ? [c.easierNext] : []),
       ].join('\n'),
+      `${c.plan}\n${data.plan!.days.map(planOf).join('\n')}`,
+      `${c.swaps}: ${exercises.filter(e => !hurts(p, e) && !data.swappedOut.includes(e.id)).map(e => e.id).join(', ')}`,
     ].join('\n\n')
   }
 }
@@ -110,6 +131,7 @@ export function CopyForClaude() {
     <button type="button" className="choice wide" disabled={!found} onClick={() => void copy()}>{found ? c.copy : c.loading}</button>
     {result && (result.text === undefined ? <p role="status">{c.copied}</p>
       : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onClick={e => e.currentTarget.select() /* not onFocus: Safari clears that selection when the tap ends */} /></label>)}
+    <PasteAdvice />
     <p className="muted">{c.note}</p>
   </div>
 }

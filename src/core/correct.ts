@@ -84,6 +84,15 @@ function correctOne(d: Data, index: number, at: number, after: Entry): Data {
   return { ...d, plan, notices, targets, sessions: placed({ ...after, goal: { ...goal, ...(moved.length && { moved }) } }) }
 }
 
+/** Claude's advice came after the workout that began from `own`, so its number stands. */
+const isNewer = (t?: Target | null, own?: Target | null) =>
+  !!t?.advised && !(own?.advised === t.advised && own.value === t.value && own.reps === t.reps)
+
+function withTarget(targets: Data['targets'], key: string, target: Target | null): Data['targets'] {
+  const { [key]: _, ...others } = targets
+  return target ? { ...others, [key]: target } : others
+}
+
 /** The next target, also through later workouts that started from the wrong one. */
 function followTarget(d: Data, index: number, before: Entry, after: Entry) {
   const session = d.sessions[index]
@@ -97,8 +106,10 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
   if (!before.goal && target === old) return { targets: d.targets, sessions: d.sessions, changes }
   // Up to the first later workout that counted: that one has decided the next weight since.
   let decided = false
+  const advisedSince = (t?: Target | null) => isNewer(t, before.goal?.target)
   const follow = (e: Entry, i: number): Entry => {
     if (!e.goal || keyOf(e) !== key) return e
+    if (advisedSince(e.goal.target)) { decided = true; return e }
     const { date } = d.sessions[i]
     // One that counts only because of a correction has not decided anything by itself.
     decided ||= !!resultFor(d, { ...e, goal: { ...e.goal, ...e.goal.asked } }, date)
@@ -110,11 +121,8 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
     return { ...e, goal }
   }
   const sessions = d.sessions.map((s, i) => i <= index || decided ? s : { ...s, entries: s.entries.map(e => follow(e, i)) })
-  const targets = { ...d.targets }
-  if (!decided) {
-    if (target) targets[key] = target
-    else delete targets[key]
-  }
+  decided ||= advisedSince(d.targets[key])
+  const targets = decided ? d.targets : withTarget(d.targets, key, target)
   // Once a later workout has decided, what comes before it no longer changes the plan.
   return { targets, sessions, changes: decided ? changes.map(c => ({ ...c, now: c.now === c.was ? c.now : undefined })) : changes }
 }

@@ -29,6 +29,7 @@ const dataShape = shape({
   steps: maybe(record(k => exercise(k) && isLoaded(byId[String(k)]),
     v => num(v) && Number(v) >= 0.01 && Number(v) <= 100 && +Number(v).toFixed(2) === v)),
   timerMuted: maybe(bool),
+  easierNext: maybe(oneOf(true)),
   draft: orNull(shape({
     date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
   })),

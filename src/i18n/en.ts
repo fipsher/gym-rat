@@ -237,12 +237,51 @@ export const en = {
   claude: {
     copy: 'Copy for Claude', loading: 'Getting your Garmin sessions…', copied: 'Copied. Paste it into Claude.',
     refused: 'This phone did not allow copying. Select the text and copy it yourself.',
-    note: 'For advice on your recovery and next workout. Includes your workouts, age, sex, weight, painful areas and Garmin numbers. Nothing is sent until you paste it.',
-    ask: `You are helping me with my gym training. Using only the data below, tell me:
-1. How my recovery and progress look.
-2. Whether to do the next workout as planned, make it easier or change it.
-3. One thing to focus on this week.
-Keep it short. Say when there is too little data to judge, and do not guess at missing days.`,
+    note: 'Claude reads your training and answers with changes for your next workouts. Copy the summary, paste it into Claude, then bring the answer back here. The summary includes your workouts, plan, age, sex, weight, painful areas and Garmin numbers. Nothing is sent until you paste it.',
+    plan: 'MY PLAN, workouts in turn', takes: 'takes', swaps: 'Exercises for "swapFor"',
+    paste: 'Paste Claude’s answer', answer: 'Claude’s answer', check: 'Show the changes',
+    bad: {
+      none: 'There is no answer for Gym Rat in this text. Copy Claude’s whole reply and paste it here.',
+      invalid: 'The app cannot read this answer. Ask Claude to send it again in the form the summary asks for.',
+      newerVersion: 'This answer is for a newer version of the app. Close and reopen the app to update it, then try again.',
+    },
+    title: 'Claude’s changes', text: 'Untick what you do not want. Your plan changes only when you apply.',
+    outdated: 'Your workouts have changed since you copied this summary, so the numbers may be old. A new summary gives better advice.',
+    busy: 'You have a workout in progress. Finish it first, then apply the changes.',
+    nothing: 'Claude suggests no changes. Go on with your plan.', apply: 'Apply to my plan',
+    easier: 'Next workout: one set fewer for each exercise', easierNext: 'One set fewer than usual in this workout.',
+    also: (days: string) => `Also changes: ${days}.`,
+    swap: (from: string, to: string) => `${from} → ${to}`,
+    problem: {
+      notInPlan: 'This exercise is not in that day of your plan.', unknown: 'The app does not have the exercise Claude chose.',
+      already: 'The new exercise is already in that day.', hurts: 'The new exercise loads one of your painful areas.',
+      swappedOut: 'You swapped the new exercise out before. You can allow it again in Me.', sets: 'Too many sets. The most is 5.',
+      unit: 'The numbers do not fit this exercise.', tooMuch: 'Too big a jump from your plan.', same: 'Your plan already has this.',
+      twice: 'Another change already sets this. The exercise has one weight for all its days.',
+    },
+    applied: 'Your plan is updated. Today and Calendar show the new workouts.', undo: 'Undo these changes', undone: 'The changes are undone.',
+    ask: (workouts: number) => `You coach me through my gym app, Gym Rat. I will paste your answer into the app, and the app will change my plan. Use only the data below.
+Look at my recovery and progress. Then decide what my next workouts should change. Change only what the data supports. An empty list of changes is a good answer. Do not guess at missing days.
+
+Answer with one JSON code block and nothing else, in this form:
+\`\`\`
+{
+  "gymRat": 1,
+  "after": ${workouts},
+  "note": "<2 or 3 sentences for me, in English: recovery, progress and one thing to focus on>",
+  "easier": <true to take one set off every exercise in the next workout only, otherwise false>,
+  "changes": [
+    { "day": "<day>", "exercise": "<exercise>", "swapFor": "<other exercise>", "sets": <1 to 5>, "weight": <kg>, "reps": <number>, "seconds": <number>, "why": "<one short sentence, in English>" }
+  ]
+}
+\`\`\`
+Rules:
+- One entry for each exercise that changes. Leave out every field that stays as it is. Write decimals with a point, such as 62.5.
+- Copy "day" and "exercise" exactly from MY PLAN. Each exercise there says which numbers it takes.
+- "swapFor" replaces the exercise in that day. Choose it from the list below the plan. The numbers are then for the new exercise.
+- An exercise with the same rep range on several days has one weight and rep target for all of them. Change it once.
+- Changes stay in the plan for all later workouts, and the app goes on raising weights from there after good workouts.
+- The app refuses anything more than 25% harder than the plan, unless it is only one or two steps.`,
     me: 'ABOUT ME', about: (age: string, sex: string, weight: string) => `Age ${age}, ${sex.toLowerCase()}, ${weight}.`,
     workouts: 'WORKOUTS, LAST 4 WEEKS', garmin: 'GARMIN, LAST 14 DAYS',
     others: 'OTHER GARMIN RECORDINGS, LAST 14 DAYS (one may be a workout above that has no recording attached)',
