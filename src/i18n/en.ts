@@ -160,6 +160,8 @@ export const en = {
     logPast: 'Log workout', addMissed: 'Add missed exercises', allDone: 'Mark all done',
     review: 'Check what you did. Tap an exercise to change sets, reps or weight.',
     historyOnly: 'This updates your history without changing your training targets.',
+    correct: 'Correct weights and reps', undo: 'Undo the last change',
+    correctText: 'Tap an exercise to fix its numbers. Your history and progress follow. The next weight follows too, unless you have done the exercise again since.',
     prev: 'Previous month', next: 'Next month', today: 'Today',
     nothing: 'Nothing planned', done: 'done', missed: 'missed', planned: 'planned',
     move: 'Move', skip: 'Skip', addGym: '+ Add gym', tapToggle: 'Tap to add or remove',

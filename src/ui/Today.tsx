@@ -117,7 +117,9 @@ export function Today() {
   </main>
 }
 
-export function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTick(): void }) {
+export function Row({ item, onOpen, onTick }: {
+  item: Pick<Item, 'ex' | 'done' | 'work' | 'sets' | 'reps' | 'value'>; onOpen(): void; /** Missing for a saved workout. */ onTick?(): void
+}) {
   const { t, ex } = useT()
   const dose = useDose()
   const { name } = ex(item.ex.id)
@@ -128,7 +130,7 @@ export function Row({ item, onOpen, onTick }: { item: Item; onOpen(): void; onTi
         {!item.done && item.work.some(s => s.done) && <small> · {item.work.filter(s => s.done).length}/{item.sets}</small>}<span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value, item.work.map(s => s.amount), item.work.map(s => s.weight ?? item.value))}</span></span>
       <span className="arrow" aria-hidden>›</span>
     </button>
-    <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>
+    {onTick && <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>}
   </div>
 }
 
