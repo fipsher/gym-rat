@@ -6,4 +6,6 @@ Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
 
 Changes: files renamed, a selection of frames kept, colours inverted when displayed.
+overhead-tricep-extension and wrist-curl are adapted from the machine row drawing (machine-row/1.svg):
+the machine is removed and the arms and dumbbells are redrawn.
 Adapted artwork stays under CC BY-SA 4.0.
