@@ -5,11 +5,12 @@ import { addDays, weekday } from '../core/dates'
 import { gripDay } from '../core/days'
 import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
 import type { Data, Session } from '../core/types'
-import { draftOn, editItem, historyOnly, pastWorkout, savePastWorkout, previewWorkout, saveWeek, todaysWorkout } from '../core/workout'
+import { draftOn, editItem, historyOnly, loggedOn, pastWorkout, savePastWorkout, previewWorkout, saveWeek, swapChoices, swapToday, todaysWorkout } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, leaveField, useToday } from './common'
 import { SetTable } from './SetTable'
+import { Swap } from './Swap'
 import { DaySummary, Preview, Row } from './Today'
 import { WeekGrid } from './WeekGrid'
 
@@ -145,12 +146,18 @@ export function Calendar() {
 function PastEditor({ initial, date, onCancel, onSave }: {
   initial: Data; date: string; onCancel(): void; onSave(edited: Data): void
 }) {
-  const { t, date: format, dayName } = useT()
+  const { t, ex, date: format, dayName } = useT()
   const { data } = useData()
   const [edited, setEdited] = useState(initial)
   const [open, setOpen] = useState<number | null>(null)
+  const [swapping, setSwapping] = useState(false)
   const { items, day, grip } = todaysWorkout(edited, date)
   const selected = items.some(i => i.work.some(s => s.done))
+  const item = items.find(i => i.index === open)
+  if (item && swapping) return <main className="page" key="swap">
+    <Swap once name={ex(item.ex.id).name} {...swapChoices(edited, item.index, date, loggedOn(data, date))} onBack={() => setSwapping(false)}
+      onPick={id => { setEdited(d => swapToday(d, item.index, id, date)); setSwapping(false) }} />
+  </main>
   return <main className="page" key="past" onPointerDownCapture={e => {
     if (e.target instanceof Element && e.target.closest('button')) leaveField()
   }}>
@@ -164,7 +171,10 @@ function PastEditor({ initial, date, onCancel, onSave }: {
     {items.map(i => <div key={i.index}>
       <Row item={i} onOpen={() => setOpen(open === i.index ? null : i.index)}
         onTick={() => setEdited(d => editItem(d, i.index, { done: !i.done }, date))} />
-      {open === i.index && <SetTable item={i} onEdit={patch => setEdited(d => editItem(d, i.index, patch, date))} />}
+      {open === i.index && <>
+        <button type="button" className="quiet" onClick={() => setSwapping(true)}>{t.exercise.swap}</button>
+        <SetTable item={i} onEdit={patch => setEdited(d => editItem(d, i.index, patch, date))} />
+      </>}
     </div>)}
     <button type="button" className="main" disabled={!selected} onClick={() => onSave(edited)}>{t.save}</button>
   </main>

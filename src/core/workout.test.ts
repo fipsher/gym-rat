@@ -595,3 +595,27 @@ test('inserting a past session keeps later results, recordings and a live draft'
   expect(saved.draft).toEqual(d.draft)
   expect(nextDay(saved)).toBe(nextDay(d))
 })
+
+test('a past workout can be saved with a swap, which leaves the plan and swapped-out list alone', () => {
+  const yesterday = addDays(D, -1)
+  const d = fresh()
+  const past = w.pastWorkout(d, yesterday, D)!
+  const swapped = w.swapToday(past, index(past, 'squat', yesterday), 'leg-press', yesterday)
+  const saved = w.savePastWorkout(d, editItem(swapped, 'leg-press', { done: true, value: 80 }, yesterday), D)
+  expect(saved.sessions).toMatchObject([{ date: yesterday, day: 'fullA', entries: [{ id: 'leg-press', value: 80 }] }])
+  expect(Object.keys(saved.targets).map(k => k.split('@')[0])).toEqual(['leg-press'])
+  expect([saved.plan, saved.swappedOut]).toEqual([d.plan, []])
+})
+
+test('swap choices for a past workout leave out what that day already has', () => {
+  const yesterday = addDays(D, -1)
+  const d = done(tick(w.swapToday(fresh(), index(fresh(), 'squat'), 'leg-press', D), 'leg-press'))
+  const saved = { ...d, sessions: d.sessions.map(s => ({ ...s, date: yesterday })) }
+  const past = w.pastWorkout(saved, yesterday, D)!
+  const logged = w.loggedOn(saved, yesterday)
+  expect(logged).toEqual(['leg-press'])
+  const { suggested, all } = w.swapChoices(past, index(past, 'squat', yesterday), yesterday, logged)
+  expect(suggested).toHaveLength(3)
+  expect([...suggested, ...all]).not.toContain('leg-press')
+  expect(w.loggedOn(saved, D)).toEqual([])
+})
