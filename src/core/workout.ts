@@ -6,7 +6,7 @@ import { afterBreak, resultOf, easierOf, harderOf, variantOf } from './progress'
 import { changeWeek, lighterTags, nextDay } from './schedule'
 import type { Recording } from './garmin'
 import { extrasDue, hurts, isEligible } from './select'
-import type { Data, DayName, Draft, DraftItem, Entry, Exercise, Feedback, Goal, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, TrainingDay, WorkSet, WeekDays } from './types'
+import type { Data, DayName, Draft, DraftItem, Entry, Exercise, Feedback, Goal, Muscle, Notice, Place, Plan, PlanItem, Profile, Tag, Theme, TrainingDay, WorkSet, WeekDays } from './types'
 
 export interface Item {
   /** In the day's list of places. */ index: number
@@ -206,6 +206,30 @@ const replaceInPlan = (plan: Plan, from: string, pick: (day: TrainingDay, index:
 })
 const has = (day: TrainingDay, id: string) => day.items.some(i => i.id === id)
 
+/** What an exercise that became too hard or too easy changes in the plan, and what to tell about it. */
+export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | undefined, date: string): { plan: Plan; notices: Notice[]; moved: Theme[] } {
+  const p = d.profile!
+  const notices: Notice[] = []
+  let plan = d.plan!
+  if (event === 'easier') plan = replaceInPlan(plan, from, (x, index) => {
+    const wanted = easierOf[from]
+    const fits = !has(x, wanted) && !d.swappedOut.includes(wanted) && isEligible(p, wanted, date)
+    const to = fits ? wanted : swapOptions(p, x.theme, x.items, index, d.swappedOut, date)[0]
+    if (to && !notices.length) notices.push({ kind: 'easier', from, to })
+    return to
+  })
+  if (event === 'offerHarder') {
+    const to = harderOf[from]
+    const free = plan.days.some(x => has(x, from) && !has(x, to))
+    if (free && !byId[to].avoid.some(a => p.pain.includes(a))) notices.push({ kind: 'offerHarder', from, to })
+  }
+  return { plan, notices, moved: plan.days.filter((x, i) => x !== d.plan!.days[i]).map(x => x.theme) }
+}
+
+/** Takes back an 'easier' swap on the days it changed, where it is still in place. */
+export const putBack = (plan: Plan, { from, to }: Notice, days: Theme[]): Plan =>
+  replaceInPlan(plan, to, x => (days.includes(x.theme) && !has(x, from) ? from : undefined))
+
 export function finish(d: Data, date: string): { data: Data } | { error: 'nothingTicked' } {
   const { day, items } = todaysWorkout(d, date)
   const ticked = items.flatMap(i => {
@@ -235,19 +259,10 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
     const { target, event } = result
     targets[targetKey(i.ex, i.low)] = target
 
-    const from = i.ex.id
-    if (event === 'easier') plan = replaceInPlan(plan, from, (x, index) => {
-      const wanted = easierOf[from]
-      const fits = !has(x, wanted) && !d.swappedOut.includes(wanted) && isEligible(p, wanted, date)
-      const to = fits ? wanted : swapOptions(p, x.theme, x.items, index, d.swappedOut, date)[0]
-      if (to && !notices.some(n => n.from === from)) notices.push({ kind: 'easier', from, to })
-      return to
-    })
-    if (event === 'offerHarder') {
-      const to = harderOf[from]
-      const free = plan.days.some(x => has(x, from) && !has(x, to))
-      if (free && !byId[to].avoid.some(a => p.pain.includes(a))) notices.push({ kind: 'offerHarder', from, to })
-    }
+    const after = react({ ...d, plan }, i.ex.id, event, date)
+    plan = after.plan
+    notices.push(...after.notices)
+    if (after.moved.length) i.goal.moved = after.moved
   }
 
   const { undo: _, ...before } = d

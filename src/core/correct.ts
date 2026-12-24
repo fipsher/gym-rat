@@ -1,8 +1,8 @@
 import { byId } from './catalogue'
 import { CARRY_SECONDS, isLoaded, logged, targetKey } from './dose'
 import { resultOf } from './progress'
-import type { Data, Entry, Session, Target, WorkSet } from './types'
-import { draftOn, editItem, todaysWorkout } from './workout'
+import type { Data, Entry, Session, Target, Theme, WorkSet } from './types'
+import { anyDone, draftOn, editItem, putBack, react, todaysWorkout } from './workout'
 
 /** The sets behind an entry. Older entries have only a set count and one number for all sets. */
 function setsOf(e: Entry): WorkSet[] {
@@ -36,14 +36,7 @@ export function correctEntry(e: Entry, work: WorkSet[]): Entry {
   return { ...rest, ...log, ...(weights && { weights }), ...((e.low !== undefined || log.reps !== lowOf(e)) && { low: lowOf(e) }) }
 }
 
-const sameTarget = (a: Target | null, b: Target | null) => a === b || (!!a && !!b
-  && a.value === b.value && a.good === b.good && a.hard === b.hard && a.sessions === b.sessions && a.last === b.last && a.reps === b.reps)
-
-/** The target an entry led to; what it started from if the result did not count. */
-const outcome = (d: Data, e: Entry, date: string) => {
-  const result = resultOf(savedItem(d, e).ex, e, e.goal!, date, d.profile!.birthday)
-  return { target: result?.target ?? e.goal!.target, event: result?.event }
-}
+const resultFor = (d: Data, e: Entry, date: string) => resultOf(savedItem(d, e).ex, e, e.goal!, date, d.profile!.birthday)
 
 /**
  * Older saves do not say what the workout asked for. If the target surely came from this one, the corrected
@@ -67,34 +60,75 @@ export function correctSession(d: Data, index: number, entries: Entry[], today: 
 
   const targets = { ...d.targets }
   let { notices, sessions } = d
+  let plan = d.plan!
+  const moved = new Map<Entry, Theme[]>()
   for (const { before, after } of changed) {
+    const { id } = before
     const key = keyOf(before)
     if (!before.goal) {
       const target = guessTarget(d, session, before, after)
       if (target) targets[key] = target
       continue
     }
-    const was = outcome(d, before, session.date), now = outcome(d, after, session.date)
-    // Another target means that another workout has decided it, unless only this one can have (a new weight step changes the sum).
-    const alone = d.targets[key]?.last === session.date
-      && !d.sessions.some((s, i) => i !== index && s.date === session.date && s.entries.some(e => keyOf(e) === key))
-    if (!alone && !sameTarget(was.target, d.targets[key] ?? null)) continue
-    if (now.target) targets[key] = now.target
-    else delete targets[key]
-    // Later workouts that did not count started from the target replaced here.
-    sessions = sessions.map((s, i) => i <= index ? s : { ...s, entries: s.entries.map(e =>
-      e.goal && keyOf(e) === key && sameTarget(e.goal.target, was.target) ? { ...e, goal: { ...e.goal, target: now.target } } : e) })
-    if (was.event === 'offerHarder' && now.event !== 'offerHarder') notices = notices.filter(n => n.kind !== 'offerHarder' || n.from !== before.id)
-  }
-  // What is already ticked in the workout in progress was done with the numbers shown then.
-  let kept = d
-  if (draftOn(d, today)) for (const i of todaysWorkout(d, today).items) {
-    if (changed.some(c => c.after.id === i.ex.id) && i.work.some(s => s.done)) {
-      kept = editItem(kept, i.index, { value: i.value, work: i.work, reps: i.reps }, today)
+    const was = resultFor(d, before, session.date), now = resultFor(d, after, session.date)
+    const target = now ? now.target : before.goal.target
+    // Later workouts started from this target, up to the first one that counted: that one has decided the next weight since.
+    let decided: ReturnType<typeof resultFor> = null
+    sessions = sessions.map((s, i) => i <= index || decided ? s : { ...s, entries: s.entries.map(e => {
+      if (!e.goal || keyOf(e) !== key) return e
+      decided ??= resultFor(d, e, s.date)
+      return { ...e, goal: { ...e.goal, target } }
+    }) })
+    if (!decided) {
+      if (target) targets[key] = target
+      else delete targets[key]
+    }
+
+    // The same for what the result said about the exercise itself.
+    if (was?.event === now?.event) continue
+    const said = notices.find(n => n.from === id && n.kind === was?.event)
+    if (said && !(decided && later(d, index, key)?.event === said.kind)) {
+      notices = notices.filter(n => n !== said)
+      if (said.kind === 'easier') {
+        plan = putBack(plan, said, before.goal.moved ?? [])
+        moved.set(after, [])
+      }
+    }
+    if (!decided && now?.event) {
+      const next = react({ ...d, plan }, id, now.event, session.date)
+      plan = next.plan
+      moved.set(after, next.moved)
+      if (next.notices.length) notices = [...notices.filter(n => n.from !== id), ...next.notices]
     }
   }
-  return {
-    ...kept, targets, notices, undo: null,
-    sessions: sessions.map((s, i) => i === index ? { ...s, entries: s.entries.map((e, j) => same(e, entries[j]) ? e : entries[j]) } : s),
+  const settle = (e: Entry): Entry => {
+    if (!e.goal) return e
+    const { moved: old, ...goal } = e.goal
+    const days = moved.get(e) ?? old
+    return { ...e, goal: { ...goal, ...(days?.length && { moved: days }) } }
   }
+  const fixed: Data = {
+    ...d, plan, targets, notices, undo: null, draft: plan === d.plan || anyDone(d.draft) ? d.draft : null,
+    sessions: sessions.map((s, i) => i === index ? { ...s, entries: s.entries.map((e, j) => same(e, entries[j]) ? e : settle(entries[j])) } : s),
+  }
+  return keepTicked(d, fixed, changed.map(c => c.after.id), today)
+}
+
+/** The last result after this workout that counted. */
+const later = (d: Data, index: number, key: string) => d.sessions.slice(index + 1).flatMap(s =>
+  s.entries.filter(e => e.goal && keyOf(e) === key).map(e => resultFor(d, e, s.date))).findLast(r => r)
+
+/** Sets ticked in the workout in progress keep the numbers they were done with; the others follow the correction. */
+function keepTicked(before: Data, after: Data, ids: string[], today: string): Data {
+  if (!draftOn(before, today)) return after
+  const now = todaysWorkout(after, today).items
+  return todaysWorkout(before, today).items.reduce((d, i) => {
+    const next = now.find(x => x.index === i.index)
+    if (!next || !ids.includes(i.ex.id) || !i.work.some(s => s.done)) return d
+    if (isLoaded(i.ex)) return editItem(d, i.index, {
+      reps: i.reps, work: i.work.map(s => s.done ? { ...s, weight: s.weight ?? i.value } : s),
+    }, today)
+    return editItem(d, i.index, i.done ? { value: i.value, work: i.work }
+      : { work: i.work.map(s => !s.done && s.amount === i.value ? { ...s, amount: next.value } : s) }, today)
+  }, after)
 }

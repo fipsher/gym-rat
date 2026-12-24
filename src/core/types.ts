@@ -69,6 +69,7 @@ export interface WarmSet { reps: number; weight: number }
 export interface Goal {
   value: number; /** Reps, or seconds, every set needed. */ least: number; /** Top of the rep range. */ high: number
   /** A set was left out. */ missed?: true; learning?: true; target: Target | null
+  /** Days whose plan moved to an easier exercise because of this result. */ moved?: Theme[]
 }
 export interface Entry {
   /** Missing when the workout did not touch the targets, and in older saves. */ goal?: Goal

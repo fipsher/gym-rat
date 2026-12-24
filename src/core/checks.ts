@@ -47,6 +47,6 @@ export const common = {
 }
 const amount: Check = v => Number.isSafeInteger(v) && Number(v) > 0
 const warmWeights = maybe(list(num))
-const goal = maybe(shape({ value: num, least: num, high: num, missed: maybe(oneOf(true)), learning: maybe(oneOf(true)), target: orNull(target) }))
+const goal = maybe(shape({ value: num, least: num, high: num, missed: maybe(oneOf(true)), learning: maybe(oneOf(true)), target: orNull(target), moved: maybe(list(v => typeof v === 'string')) }))
 export const entries = list(shape({ goal, amounts: maybe(some(amount)), weights: maybe(some(num)), warmWeights, id: exercise, sets: num, reps: num, value: num, feedback, low: maybe(num) }))
 export const draftItem = shape({ reps: maybe(num), warmPlan: maybe(list(shape({ weight: num, reps: amount }))), warmWeights, work: maybe(some(shape({ amount, weight: maybe(num), done: bool }))), done: bool, value: maybe(num), feedback, swap: maybe(exercise) })

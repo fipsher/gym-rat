@@ -95,7 +95,7 @@ test('what is ticked in the workout in progress keeps its numbers', () => {
   const ticked = edit(d, 'bench-press', { done: true }, D)
   const right = correct(ticked, 'bench-press', sets([6, 40], [6, 40]))
   expect(right.targets[KEY].value).toBe(40)
-  expect(find(right, 'bench-press', D)).toMatchObject({ value: 60, done: true })
+  expect(find(right, 'bench-press', D)).toMatchObject({ done: true, work: [{ weight: 60 }, { weight: 60 }] })
   expect(find(right, 'bench-press', D).work.map(s => s.amount)).toEqual(find(ticked, 'bench-press', D).work.map(s => s.amount))
 })
 
@@ -127,10 +127,13 @@ test.each<[string, string, Partial<Data>, WorkSet[], WorkSet[], Feedback?]>([
   ['a set left out', 'bench-press', { targets: { [KEY]: at(40) } }, sets([1, 60]), sets([6, 60])],
   ['the first workout after a break', 'bench-press', { targets: { [KEY]: at(40, { reps: 8, last: addDays(BEFORE, -60) }) } }, sets([6, 27.5], [1, 27.5]), sets([6, 27.5], [6, 27.5])],
   ['a wrong number that counted when the right one does not', 'bench-press', { targets: { [KEY]: at(40, { reps: 8 }) } }, sets([8, 400], [8, 400]), sets([7, 40], [7, 40])],
+  ['a plan moved to an easier exercise by mistake', 'push-up', { targets: { 'push-up': at(9) } }, sets([1], [1]), sets([9], [9]), 'failed'],
+  ['a plan that should have moved to an easier exercise', 'push-up', { targets: { 'push-up': at(9) } }, sets([50], [50]), sets([5], [5]), 'failed'],
+  ['an offer that was missed', 'incline-push-up', { targets: { 'incline-push-up': at(15) } }, sets([15], [1]), sets([15], [15]), 'easy'],
   ['an offer of a harder exercise', 'incline-push-up', { targets: { 'incline-push-up': at(10) } }, sets([100], [100]), sets([10], [10]), 'easy'],
 ])('same result as typing it right: %s', (_, id, more, wrong, right, feedback) => {
   let start = fresh(more)
-  if (!start.plan!.days[0].items.some(i => i.id === id)) start = { ...start, plan: { ...start.plan!, days: [{ ...start.plan!.days[0], items: [{ place: 'chest', main: false, id }] }, start.plan!.days[1]] } }
+  if (!start.plan!.days[0].items.some(i => i.id === id)) start = { ...start, plan: { ...start.plan!, days: [{ ...start.plan!.days[0], items: [{ place: 'chestMore', main: false, id }] }, start.plan!.days[1]] } }
   const typed = log(id, right, feedback, start)
   expect(correct(log(id, wrong, feedback, start), id, right)).toEqual({ ...typed, undo: null })
 })
@@ -180,4 +183,33 @@ test('a changed weight step or profile does not leave the wrong weight behind', 
   const wrong = log('bench-press', sets([6, 400], [6, 400]), 'easy')
   const d = updateProfile({ ...wrong, steps: { 'bench-press': 5 } }, { ...strongClimber, birthday: '1960-01-01' }, D)
   expect(correct(d, 'bench-press', sets([6, 40], [6, 40])).targets[KEY].value).toBe(45)
+})
+
+test('a wrong weight cannot come back through a later correction, also with a new weight step', () => {
+  const next = addDays(D, -1)
+  const wrong = done(edit(log('bench-press', sets([6, 400], [6, 400]), 'easy', oneDay()), 'bench-press', { work: sets([8, 40], [8, 40]) }, next), next)
+  const one = correct({ ...wrong, steps: { 'bench-press': 5 } }, 'bench-press', sets([6, 40], [6, 40]))
+  expect(one.targets).toEqual(wrong.targets)
+  expect(correct(one, 'bench-press', sets([8, 40], [3, 40]), 1).targets[KEY]).toMatchObject({ value: 45, last: BEFORE })
+  expect(correct(one, 'bench-press', sets([6, 50], [6, 50]), 1).targets[KEY]).toMatchObject({ value: 50, last: next })
+})
+
+test('an offer caused by the typo goes, also when a later workout counted', () => {
+  const next = addDays(D, -1)
+  const base = oneDay({ targets: { 'incline-push-up': at(10) } })
+  const start = { ...base, plan: { ...base.plan!, days: [{ ...base.plan!.days[0], items: [{ place: 'chest' as const, main: false, id: 'incline-push-up' }] }] } }
+  const d = done(edit(log('incline-push-up', sets([100], [100]), 'easy', start), 'incline-push-up', { value: 10, work: sets([10], [10]) }, next), next)
+  expect(d.notices).toHaveLength(1)
+  const right = correct(d, 'incline-push-up', sets([10], [10]))
+  expect(right.notices).toEqual([])
+  expect(right.targets).toEqual(d.targets)
+})
+
+test('sets not done yet today follow the correction', () => {
+  const d = edit(log('bench-press', sets([6, 400], [6, 400]), undefined, oneDay()), 'bench-press', { work: [...sets([6, 40]), { amount: 6, done: false }] }, D)
+  const right = find(correct(d, 'bench-press', sets([6, 40], [6, 40])), 'bench-press', D)
+  expect(right).toMatchObject({ value: 40, done: false, work: [{ weight: 40, done: true }, { done: false }] })
+  expect(right.work[1].weight).toBeUndefined()
+  const push = edit(log(PUSH, sets([100], [100]), undefined, oneDay({ targets: { [PUSH]: at(10) } })), PUSH, { work: [...sets([10]), { amount: 100, done: false }] }, D)
+  expect(find(correct(push, PUSH, sets([10], [10])), PUSH, D).work.map(s => s.amount)).toEqual([10, 10])
 })
