@@ -6,7 +6,9 @@ import { addDays, weekday } from '../core/dates'
 import { gripDay } from '../core/days'
 import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
 import type { Data, Entry, Session } from '../core/types'
-import { draftOn, editItem, historyOnly, loggedOn, pastWorkout, savePastWorkout, previewWorkout, saveWeek, swapChoices, swapToday, todaysWorkout } from '../core/workout'
+import {
+  draftOn, editItem, historyOnly, loggedOn, pastWorkout, savePastWorkout, previewWorkout, saveWeek, swapChoices, swapToday, todaysWorkout,
+} from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { Choice, Heading, leaveField, useToday } from './common'

@@ -4,7 +4,9 @@ import { Choice, Heading } from './common'
 import { Demo } from './Demo'
 
 /** With `once` the swap counts for this workout only, so there is nothing to choose. */
-export function Swap({ name, suggested, all, once, onPick, onBack }: { name: string; suggested: string[]; all: string[]; once?: boolean; onPick(id: string, forGood: boolean): void; onBack(): void }) {
+export function Swap({ name, suggested, all, once, onPick, onBack }: {
+  name: string; suggested: string[]; all: string[]; once?: boolean; onPick(id: string, forGood: boolean): void; onBack(): void
+}) {
   const { t, ex } = useT()
   const [forGood, setForGood] = useState(false)
   const [any, setAny] = useState(false)
