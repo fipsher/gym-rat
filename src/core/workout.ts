@@ -170,12 +170,15 @@ export function optionsFor(d: Data, index: number, date: string): string[] {
   return wanted.some(id => own.includes(id)) ? wanted : [...find([]).filter(id => own.includes(id)), ...wanted]
 }
 
-/** Three picks, other equipment first (the machine may be broken), and every exercise that does not hurt. */
-export function swapChoices(d: Data, index: number, date: string): { suggested: string[]; all: string[] } {
+/**
+ * Three picks, other equipment first (the machine may be broken), and every exercise that does not hurt.
+ * `logged` are exercises already saved for that day, which cannot be added again.
+ */
+export function swapChoices(d: Data, index: number, date: string, logged: string[] = []): { suggested: string[]; all: string[] } {
   const draft = current(d, date)
   const shown = shownItems(draft)
   const now = byId[shown[index].id!]
-  const taken = shown.map(x => x.id)
+  const taken = [...shown.map(x => x.id), ...logged]
   const free = (id: string) => !taken.includes(id) && !hurts(d.profile!, byId[id])
   const works = (part: 'primary' | 'secondary') => exercises.filter(e => e[part].some(m => now?.primary.includes(m))).map(e => e.id)
   const ranked = [...new Set([...optionsFor(d, index, date), ...works('primary')])].filter(free)
@@ -295,7 +298,8 @@ export function pastWorkout(d: Data, date: string, today: string): Data | null {
     targets: Object.fromEntries(Object.entries(d.targets).filter(([, target]) => target.last < date)),
   }
   const saved = d.sessions.findLast(s => s.date === date)
-  if (!saved && d.draft?.date === date) return { ...prior, draft: d.draft }
+  // The editor has no short switch, so a short workout shows every place: a swap could hide one for good.
+  if (!saved && d.draft?.date === date) return { ...prior, draft: { ...d.draft, short: false } }
   const turn = saved ? d.plan!.days.findIndex(day => day.theme === saved.day) : nextDay(prior)
   if (turn < 0) return null
   const draft = newDraft(prior, turn, date)
@@ -306,6 +310,10 @@ export function pastWorkout(d: Data, date: string, today: string): Data | null {
 // Replaying older results against newer training targets would change today's prescription.
 export const historyOnly = (d: Data, date: string) =>
   d.sessions.some(s => s.date >= date) || (!!d.draft && d.draft.date !== date)
+
+/** What the saved workout of that day already has. */
+export const loggedOn = (d: Data, date: string): string[] =>
+  d.sessions.findLast(s => s.date === date)?.entries.map(e => e.id) ?? []
 
 export function savePastWorkout(d: Data, edited: Data, today: string): Data {
   const date = edited.draft?.date

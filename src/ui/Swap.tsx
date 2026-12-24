@@ -3,7 +3,10 @@ import { useT } from '../i18n'
 import { Choice, Heading } from './common'
 import { Demo } from './Demo'
 
-export function Swap({ name, suggested, all, onPick, onBack }: { name: string; suggested: string[]; all: string[]; onPick(id: string, forGood: boolean): void; onBack(): void }) {
+/** With `once` the swap counts for this workout only, so there is nothing to choose. */
+export function Swap({ name, suggested, all, once, onPick, onBack }: {
+  name: string; suggested: string[]; all: string[]; once?: boolean; onPick(id: string, forGood: boolean): void; onBack(): void
+}) {
   const { t, ex } = useT()
   const [forGood, setForGood] = useState(false)
   const [any, setAny] = useState(false)
@@ -13,10 +16,10 @@ export function Swap({ name, suggested, all, onPick, onBack }: { name: string; s
   return <>
     <button type="button" className="back" onClick={onBack}>‹ {t.back}</button>
     <Heading>{t.swap.title(name)}</Heading>
-    <div className="two">
+    {!once && <div className="two">
       <Choice on={!forGood} onClick={() => setForGood(false)}>{t.swap.justToday}</Choice>
       <Choice on={forGood} onClick={() => setForGood(true)}>{t.swap.fromNowOn}</Choice>
-    </div>
+    </div>}
     <h2>{t.swap.suggested}</h2>
     <p className="muted">{t.swap.text}</p>
     {suggested.length === 0 && <p className="tip">{t.swap.none}</p>}

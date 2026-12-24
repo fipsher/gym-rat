@@ -179,6 +179,28 @@ test('yesterday can be logged on a rest day without touching today’s draft', a
   expect(stored().sessions).toMatchObject([{ date: '2026-12-02', entries: [{ id: 'bench-press', sets: 1 }] }])
 })
 
+test('a past workout can be logged with a swapped exercise, for that workout only', async () => {
+  const user = await calendar()
+  await press(user, 'Tuesday 1 December: Gym, missed')
+  await press(user, 'Log workout')
+  await press(user, /^Bench press/); await press(user, /Swap exercise/)
+  expect(screen.queryByRole('button', { name: 'From now on' })).toBeNull()
+  await press(user, /^Dumbbell bench press/)
+  expect(screen.queryByRole('button', { name: /^Bench press/ })).toBeNull()
+  await press(user, 'Mark Dumbbell bench press as done')
+  await press(user, 'Save')
+  expect(stored().sessions).toMatchObject([{ date: '2026-12-01', entries: [{ id: 'dumbbell-bench-press' }] }])
+  expect(stored().sessions[0].entries).toHaveLength(1)
+  expect([stored().plan!.days[0].items[0].id, stored().swappedOut]).toEqual(['bench-press', []])
+  expect(screen.getByText('Dumbbell bench press')).toBeTruthy()
+  // What is saved already is not offered again when adding to the same day.
+  await press(user, 'Add missed exercises')
+  await press(user, /^Bench press/); await press(user, /Swap exercise/); await press(user, 'Pick any exercise')
+  expect(screen.queryByRole('button', { name: /^Dumbbell bench press/ })).toBeNull()
+  await press(user, /Back$/)
+  expect(screen.getByRole('button', { name: 'Mark Bench press as done' })).toBeTruthy()
+})
+
 const typo = {
   sessions: [{ date: '2026-12-01', day: 'fullA' as const, entries: [{ id: 'bench-press', sets: 2, reps: 6, low: 6, value: 400, amounts: [6, 6] }] }],
   targets: { 'bench-press@6': { value: 400, good: 0, hard: 0, sessions: 1, last: '2026-12-01', reps: 7 } },
