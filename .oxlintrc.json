@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "import", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["dist", "public"],
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "react/exhaustive-deps": "error",
+    "react/rules-of-hooks": "error",
+    "react/set-state-in-effect": "off",
+    "max-lines": ["error", { "max": 500 }],
+    "complexity": ["error", { "max": 20 }]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.{ts,tsx,js}", "e2e/**"],
+      "rules": { "react/rules-of-hooks": "off", "react/globals": "off" }
+    },
+    {
+      "files": ["src/i18n/{en,uk}.ts", "src/content/{en,uk}.ts"],
+      "rules": { "max-lines": "off" }
+    },
+    {
+      "files": ["src/core/workout.ts", "src/core/workout.test.ts"],
+      "rules": { "max-lines": "off" }
+    },
+    {
+      "files": ["src/core/workout.ts", "src/core/progress.ts", "src/core/records.ts", "src/core/correct.ts", "src/ui/Calendar.tsx", "src/ui/SetTable.tsx", "src/ui/Today.tsx"],
+      "rules": { "complexity": "off" }
+    }
+  ]
+}

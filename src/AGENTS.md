@@ -14,6 +14,8 @@
 - For flow tests use `useCleanApp()` and `openApp()` from src/ui/testing.tsx.
   Choose `gymDayData()` when Today should show a workout. Exercise controls
   through user events and use `stored()` to verify persisted results.
+- Use e2e/ only for journeys that need a real browser, such as reloads, offline
+  use and layout. Start them with `setUp()` from e2e/testing.ts.
 
 ## Languages and exercises
 
