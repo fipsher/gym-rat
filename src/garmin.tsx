@@ -13,7 +13,8 @@ export interface Garmin {
   connect(key: string): Promise<GarminError | null>
   disconnect(): void
   fetchRange(from: string, to: string): Promise<void>
-  activities(date: string): Promise<GarminActivity[] | GarminError>
+  /** Recordings that started on `date` or up to `before` days earlier. */
+  activities(date: string, before?: number): Promise<GarminActivity[] | GarminError>
   answer(date: string): void
 }
 
@@ -140,8 +141,8 @@ export function GarminProvider({ children }: { children: ReactNode }) {
     } catch (e) { return e as GarminError }
   }
 
-  const activities = async (date: string) => {
-    const path = `/activitylist-service/activities/search/activities?startDate=${addDays(date, -1)}&endDate=${date}&limit=50`
+  const activities = async (date: string, before = 1) => {
+    const path = `/activitylist-service/activities/search/activities?startDate=${addDays(date, -before)}&endDate=${date}&limit=50`
     try { return parseActivities(await run(c => get(c, path))) } catch (e) { return e as GarminError }
   }
 
