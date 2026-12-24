@@ -130,7 +130,7 @@ export function Calendar() {
       {lighter.includes('pull') && <p className="muted">{t.today.lighter.pull}</p>}
       {lighter.includes('legs') && <p className="muted">{t.today.lighter.legs}</p>}
       {lastEdit?.after === data && lastEdit.date === sel &&
-        <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.today.undo}</button>}
+        <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.calendar.undo}</button>}
       {past && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>
         {done.length ? t.calendar.addMissed : t.calendar.logPast}
       </button>}

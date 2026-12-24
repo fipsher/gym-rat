@@ -157,7 +157,7 @@ test('log a missed workout, add a forgotten exercise without duplicates, then un
   expect(stored().sessions).toHaveLength(1)
   expect(stored().sessions[0].entries).toHaveLength(stored().plan!.days[0].items.length)
   expect(screen.queryByRole('button', { name: 'Add missed exercises' })).toBeNull()
-  await press(user, 'Undo')
+  await press(user, 'Undo the last change')
   expect(stored().sessions[0].entries).toHaveLength(1)
 })
 
@@ -216,7 +216,7 @@ test('a correction can be cancelled or undone', async () => {
   expect(stored()).toEqual(before)
   await change(); await press(user, 'Save')
   expect(stored().sessions[0].entries[0].weights).toEqual([40, 400])
-  await press(user, 'Undo')
+  await press(user, 'Undo the last change')
   expect(stored()).toEqual(before)
 })
 
