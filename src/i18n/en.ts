@@ -6,6 +6,12 @@ export const en = {
   kg: 'kg', cm: 'cm', secondsShort: 's', repsShort: 'reps',
   saveFailed: 'Your changes are not being saved. Free up space on this phone, then make any change to try again. Make a backup in Me before closing the app.',
 
+  records: {
+    title: 'Personal records', single: 'New personal record', multiple: 'New personal records',
+    weight: 'Heaviest set', assistance: 'Least assistance', reps: 'Most reps', duration: 'Longest time',
+    previous: 'Previous best', help: 'assistance',
+  },
+
   update: { ready: 'A new version is ready. Your ticks, weights and history stay.', now: 'Update now',
     title: 'App version', text: 'Gets the newest version and reloads the app. Your data stays.', refresh: 'Refresh app', checking: 'Checking…',
     failed: 'Could not get the newest version. Check your internet connection and try again.' },
@@ -223,6 +229,23 @@ export const en = {
     easierToday: 'Easier today', backToPlanned: 'Back to planned',
     option: (name: string, time: string, minutes: string) => `${name}, ${time}, ${minutes} min`,
     unit: { h: 'h', ms: 'ms', bpm: 'bpm', min: 'min', kcal: 'kcal' },
+  },
+
+  claude: {
+    copy: 'Copy for Claude', loading: 'Getting your Garmin sessions…', copied: 'Copied. Paste it into Claude.',
+    refused: 'This phone did not allow copying. Select the text and copy it yourself.',
+    note: 'For advice on your recovery and next workout. Includes your workouts, age, sex, weight, painful areas and Garmin numbers. Nothing is sent until you paste it.',
+    ask: `You are helping me with my gym training. Using only the data below, tell me:
+1. How my recovery and progress look.
+2. Whether to do the next workout as planned, make it easier or change it.
+3. One thing to focus on this week.
+Keep it short. Say when there is too little data to judge, and do not guess at missing days.`,
+    me: 'ABOUT ME', about: (age: string, sex: string, weight: string) => `Age ${age}, ${sex.toLowerCase()}, ${weight}.`,
+    workouts: 'WORKOUTS, LAST 4 WEEKS', garmin: 'GARMIN, LAST 14 DAYS',
+    others: 'OTHER GARMIN RECORDINGS, LAST 14 DAYS (one may be a workout above that has no recording attached)',
+    week: 'PLANNED, NEXT 7 DAYS', next: 'NEXT WORKOUT', none: 'None',
+    notLoaded: 'Could not be loaded, so sessions may be missing here.',
+    usual: (low: string, high: string) => `usual ${low}–${high}`, load: (n: string) => `training load ${n}`,
   },
 
   food: {
