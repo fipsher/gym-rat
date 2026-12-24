@@ -2,7 +2,7 @@ import Model, { type IExerciseData } from 'react-body-highlighter'
 import type { Exercise } from '../core/types'
 import { useT } from '../i18n'
 
-const COLORS = ['#8ec5a8', '#176b45'] // also works, main
+const COLORS = ['#f2a68c', '#d6452a'] // also works, main: the orange-red of the working muscles in the animations
 
 export function MuscleMap({ ex }: { ex: Exercise }) {
   const { t } = useT()
