@@ -60,6 +60,19 @@ function StepPicker({ step, onStep }: { step?: number; onStep: NonNullable<Props
   </div>
 }
 
+/** "Target 3 × 6–8 reps, each side", and how to read the weight. */
+export function useTarget({ ex, value, work, reps, low, high }: Pick<Item, 'ex' | 'value' | 'work' | 'reps' | 'low' | 'high'>) {
+  const { t, num, plural } = useT()
+  const label = t.exercise
+  const amount = reps || (isLoaded(ex) ? CARRY_SECONDS : value)
+  const range = high > low ? num(low) + '–' + num(high) : num(amount)
+  const unit = plural(reps > 0 || ex.kind === 'W' ? 'reps' : 'seconds', amount)
+  return {
+    target: `${label.target} ${work.length} × ${range} ${unit}${ex.eachSide ? ', ' + label.each : ''}`,
+    note: isHelp(ex) ? label.help : ex.kind !== 'D' ? '' : ex.oneDumbbell ? label.oneDumbbell : label.inEachHand,
+  }
+}
+
 export function SetTable({ item, saved, onStep, onEdit }: Props) {
   const { t, num, plural } = useT()
   const label = t.exercise
@@ -67,15 +80,13 @@ export function SetTable({ item, saved, onStep, onEdit }: Props) {
   const loaded = isLoaded(ex)
   const counted = item.reps > 0 || ex.kind === 'W'
   const field = counted ? label.repsField : label.secondsField
-  const target = item.reps || (loaded ? CARRY_SECONDS : value)
-  const range = item.high > item.low ? num(item.low) + '–' + num(item.high) : num(target)
-  const note = isHelp(ex) ? label.help : ex.kind !== 'D' ? '' : ex.oneDumbbell ? label.oneDumbbell : label.inEachHand
+  const { target, note } = useTarget(item)
   const update = (i: number, patch: Partial<WorkSet>) =>
     onEdit({ work: work.map((s, j) => i === j ? { ...s, ...patch } : s) })
   const last = work[work.length - 1]
   return <>
     {!saved && <div className="set-summary">
-      <span>{label.target} {work.length} × {range} {plural(counted ? 'reps' : 'seconds', target)}{ex.eachSide && ', ' + label.each}</span>
+      <span>{target}</span>
       <b>{work.filter(s => s.done).length} {label.of} {work.length} {plural('sets', work.length)}</b>
     </div>}
     {note && <p className="muted">{note}</p>}

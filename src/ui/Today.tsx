@@ -7,13 +7,13 @@ import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
 import { swapChoices, swapForGood, swapToday } from '../core/swap'
 import type { Data } from '../core/types'
-import { dayMuscles, type Item, previewWorkout, todaysWorkout } from '../core/view'
+import { previewWorkout, todaysWorkout } from '../core/view'
 import { finish, undoFinish } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { Heading, useDose, useSaveBackup, useToday } from './common'
-import { Demo } from './Demo'
+import { Heading, useSaveBackup, useToday } from './common'
 import { ExercisePage } from './ExercisePage'
+import { DaySummary, Row, UpcomingList } from './Exercises'
 import { EasierOffer, GetTraining } from './Garmin'
 import { NewRecords } from './Records'
 import { Swap } from './Swap'
@@ -58,7 +58,7 @@ export function Today() {
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       <DaySummary items={next.items} />
-      <Preview items={next.items} />
+      <UpcomingList items={next.items} />
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
   }
@@ -79,7 +79,7 @@ export function Today() {
         <p>{t.today.restText}</p>
         <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
         <DaySummary items={next.items} />
-        <Preview items={next.items} />
+        <UpcomingList items={next.items} />
       </>}
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
@@ -118,44 +118,6 @@ export function Today() {
     <button type="button" className="main" onClick={() => end(date)}>{t.today.finish}</button>
     {data.undo && !draft && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undoLast}</button>}
   </main>
-}
-
-export function Row({ item, onOpen, onTick }: {
-  item: Pick<Item, 'ex' | 'done' | 'work' | 'sets' | 'reps' | 'value'>; onOpen(): void; /** Missing for a saved workout. */ onTick?(): void
-}) {
-  const { t, ex } = useT()
-  const dose = useDose()
-  const { name } = ex(item.ex.id)
-  return <div className={`exercise ${item.done ? 'done' : ''}`}>
-    <button type="button" className="open" onClick={onOpen}>
-      <Demo id={item.ex.id} still />
-      <span className="grow"><b>{name}</b>
-        {!item.done && item.work.some(s => s.done) && <small> · {item.work.filter(s => s.done).length}/{item.sets}</small>}<span className="dose">{dose(item.ex.id, item.sets, item.reps, item.value, item.work.map(s => s.amount), item.work.map(s => s.weight ?? item.value))}</span></span>
-      <span className="arrow" aria-hidden>›</span>
-    </button>
-    {onTick && <button type="button" className="tick" aria-label={t.today.markDone(name)} aria-pressed={item.done} onClick={onTick}>{item.done && '✓'}</button>}
-  </div>
-}
-
-/** What the day trains, in two short lines. */
-export function DaySummary({ items }: { items: Item[] }) {
-  const { t } = useT()
-  const { mostly, also } = dayMuscles(items)
-  const names = (muscles: typeof mostly) => muscles.map(m => t.muscle[m]).join(', ')
-  return <>
-    {mostly.length > 0 && <p className="muted">{t.today.mostly(names(mostly))}</p>}
-    {also.length > 0 && <p className="muted">{t.today.also(names(also))}</p>}
-  </>
-}
-
-/** Read-only list of exercises, also used by the calendar. */
-export function Preview({ items }: { items: (Pick<Item, 'ex' | 'sets' | 'reps' | 'value'> & { amounts?: number[]; weights?: number[]; warmWeights?: number[] })[] }) {
-  const { ex, t, num } = useT()
-  const dose = useDose()
-  return <ul className="box rows plain">{items.map(i =>
-    <li key={i.ex.id}><span>{ex(i.ex.id).name}</span><b className="right">{dose(i.ex.id, i.sets, i.reps, i.value, i.amounts, i.weights)}
-      {!!i.warmWeights?.length && <small className="muted"><br />{t.exercise.warm} · {i.warmWeights.map(num).join(' / ')} {t.kg}</small>}
-    </b></li>)}</ul>
 }
 
 /** Nothing to back up before the first workout; after that, once a month. */

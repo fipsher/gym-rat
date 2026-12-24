@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { activitiesOn } from '../core/schedule'
@@ -248,4 +248,25 @@ test('a correction in Ukrainian', async () => {
   await press(user, /[^0-9]1 грудня/)
   await press(user, 'Виправити вагу й повторення')
   expect(screen.getByText(/щоб виправити числа/)).toBeTruthy()
+})
+
+test('an exercise of an upcoming workout opens to show how it is performed, and changes nothing', async () => {
+  const user = await calendar()
+  await press(user, /^Friday 4 December/)
+  const before = stored()
+  await press(user, 'Show exercises')
+  await press(user, /^Bench press/)
+  const page = within(screen.getByRole('dialog', { name: 'Bench press' }))
+  expect(page.getByRole('img', { name: 'Animation: Bench press' })).toBeTruthy()
+  expect(page.getByText(/^Target \d × /)).toBeTruthy()
+  for (const name of ['How to do it', 'Why this exercise', 'Coach video', 'Muscle map']) expect(page.getByRole('heading', { name })).toBeTruthy()
+  expect(page.queryByRole('checkbox')).toBeNull()
+  expect(page.queryByRole('textbox')).toBeNull()
+  await user.click(page.getByRole('button', { name: /Back to list/ }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Bench press/ }))
+  await user.keyboard('{Enter}')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(stored()).toEqual(before)
 })

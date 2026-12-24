@@ -338,3 +338,12 @@ test('a same-day tie does not replay the earlier highlight', () => {
   expect(screen.getByText('Done for today')).toBeTruthy()
   expect(screen.queryByText('New personal record')).toBeNull()
 })
+
+test('on a rest day the next workout opens each exercise without starting it', async () => {
+  const { user } = openApp(climberData())
+  await user.click(screen.getByRole('button', { name: /^Bench press/ }))
+  expect(screen.getByRole('dialog', { name: 'Bench press' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: /Back to list/ }))
+  expect(screen.getByRole('heading', { name: /^Next workout/ })).toBeTruthy()
+  expect(stored().draft).toBeNull()
+})
