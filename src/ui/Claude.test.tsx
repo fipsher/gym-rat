@@ -139,6 +139,8 @@ test('a phone that refuses to copy gets the text to select', async () => {
   await user.click(button)
   const box = await screen.findByRole('textbox', { name: /did not allow copying/ }) as HTMLTextAreaElement
   expect(box.value).toContain('NEXT WORKOUT')
+  await user.click(box)
+  expect(box.selectionEnd - box.selectionStart).toBe(box.value.length)
   expect(screen.queryByRole('status')).toBeNull()
 })
 

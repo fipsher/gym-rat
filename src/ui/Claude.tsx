@@ -107,7 +107,7 @@ export function CopyForClaude() {
   return <div className="box copy-claude">
     <button type="button" className="choice wide" disabled={!found} onClick={() => void copy()}>{found ? c.copy : c.loading}</button>
     {result && (result.text === undefined ? <p role="status">{c.copied}</p>
-      : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onFocus={e => e.target.select()} /></label>)}
+      : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onClick={e => e.currentTarget.select() /* not onFocus: Safari clears that selection when the tap ends */} /></label>)}
     <p className="muted">{c.note}</p>
   </div>
 }
