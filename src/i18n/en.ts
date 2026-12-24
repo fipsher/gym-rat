@@ -148,7 +148,7 @@ export const en = {
     done: 'Done, back to list', howTo: 'How to do it', why: 'Why this exercise',
     video: 'Coach video', watch: 'Watch coach video', search: 'Search YouTube', offline: 'Videos need an internet connection.',
     muscles: 'Muscle map', main: 'main', also: 'also works', front: 'Front', backSide: 'Back',
-    demo: (name: string) => `Drawing: ${name}`, noDemo: 'No drawing yet. See the tips and the video below.',
+    demo: (name: string) => `Animation: ${name}`,
   },
   timer: {
     open: (s: string) => `Start timer, ${s} s`, start: 'Start', ready: 'Get ready', hold: 'Hold', stop: 'Stop', done: 'Time! Well done.', again: 'Start again',
@@ -206,7 +206,7 @@ export const en = {
     resetText: 'Removes your plan, goals, weights, history, measurements and calendar from this phone, and starts setup again. Backup files you saved stay.',
     credits: 'Credits',
     garmin: 'Garmin',
-    creditsArt: 'Exercise drawings: Workout Guide by Bryl Lim, based on Everkinetic, licensed CC BY-SA 4.0. Changes: colours and choice of frames.',
+    creditsArt: 'Exercise animations: made with MakeHuman models, which are free to use (CC0).',
     creditsMap: 'Muscle map: react-body-highlighter, MIT licence.', creditsVideo: 'Videos belong to their authors and play from YouTube.',
     notMedical: 'General training information, not medical advice.',
   },

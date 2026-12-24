@@ -23,10 +23,11 @@
   for labels, exercise text, numbers, dates and plural forms. Ukrainian has
   a distinct few form.
 - When adding a catalogue ID, supply exercise text in both src/content/en.ts
-  and src/content/uk.ts and check the mappings in media.ts and videos.ts
-  alongside them. Run `npm test -- src/content src/i18n src/core/catalogue`.
-- Drawings live at public/demo/<id>/<n>.svg. Keep them self-contained without
-  scripts, event handlers, external references or foreignObject. Maintain
-  attribution and modification notes in public/demo/LICENSE.txt.
+  and src/content/uk.ts, a video in videos.ts alongside them, and both pictures
+  below. Run `npm test -- src/content src/i18n src/core/catalogue`.
+- Each exercise has an animation, public/demo/<id>.webp, and a still picture,
+  <id>-still.webp. Every phone downloads the whole folder for offline use, so
+  keep an animation under 400 KB. The background is transparent and must read
+  on light and dark cards. Keep the credits in public/demo/LICENSE.txt true.
 - For changed video links, run `node scripts/check-videos.mjs` with network
-  access. Keep the written instructions and drawings usable offline.
+  access. Keep the written instructions and animations usable offline.

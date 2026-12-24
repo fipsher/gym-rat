@@ -36,6 +36,6 @@ The Worker in `worker/` passes Garmin requests through and stores nothing. The o
 
 ## Licences
 
-- Exercise drawings: Workout Guide by Bryl Lim, based on Everkinetic, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes are listed in `public/demo/LICENSE.txt`.
+- Exercise animations: made with MakeHuman models, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). See `public/demo/LICENSE.txt`.
 - Packages that ship with the app: `public/LICENSES.txt`.
 - Videos belong to their authors and play from YouTube.
