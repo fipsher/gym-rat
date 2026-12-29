@@ -8,7 +8,7 @@ import type { Data, Measurement } from '../core/types'
 import { useT } from '../i18n'
 import { useData } from '../store'
 import { PersonalRecords } from './Records'
-import { CopyForClaude } from './Claude'
+import { Coach } from './Claude'
 import { GarminMonth } from './Garmin'
 import { Heading, useDose, useToday } from './common'
 import { Errors, NumberField } from './ProfileFields'
@@ -21,7 +21,7 @@ export function Progress() {
   const recent = data.sessions.filter(s => daysBetween(s.date, date) < 42).length
   return <main className="page" key="progress">
     <Heading>{t.tabs.progress}</Heading>
-    <CopyForClaude />
+    <Coach />
     <GarminMonth />
     {data.sessions.length === 0 ? <p className="tip">{t.progress.none}</p>
       : <div className="box rows"><p>{t.progress.lastWeeks}<b>{num(recent)} {plural('workouts', recent)}</b></p></div>}

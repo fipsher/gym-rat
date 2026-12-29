@@ -8,8 +8,8 @@
   provider in src/store.tsx handles saving, failed writes and cross-tab updates.
   Preserve the recovery path for unreadable data. Starting fresh could overwrite
   the user's only copy.
-- Keep Garmin credentials in the separate `gymrat-garmin` store. Backups must
-  exclude credentials and clear undo state. Check src/store.test.tsx for
+- Keep Garmin credentials in the separate `gymrat-garmin` store and the OpenAI
+  key in `gymrat-gpt`. Backups must exclude credentials and clear undo state. Check src/store.test.tsx for
   changes to backup, reset or storage behavior.
 - For flow tests use `useCleanApp()` and `openApp()` from src/ui/testing.tsx.
   Choose `gymDayData()` when Today should show a workout. Exercise controls

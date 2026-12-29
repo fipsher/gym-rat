@@ -20,7 +20,8 @@
   completed draft as well as a fresh workout.
 
 - The form of Claude's answer is described to Claude in `claude.ask` in both
-  languages and checked in advice.ts. Change the three together. Treat the
+  languages, checked in advice.ts and given to GPT as a schema in gpt.ts. Change
+  them together. Treat the
   answer as untrusted input: refuse what is unsafe and say why.
 
 ## Compatibility

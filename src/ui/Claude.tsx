@@ -10,15 +10,16 @@ import { hurts } from '../core/select'
 import type { TrainingDay } from '../core/types'
 import { plannedAt, previewWorkout, todaysWorkout } from '../core/view'
 import { useGarmin, type GarminError } from '../garmin'
+import { useGpt } from '../gpt'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { PasteAdvice } from './Advice'
+import { GetAdvice } from './Advice'
 import { useDose, useToday } from './common'
 import { CARDS, useSummary, value } from './Garmin'
 
 const days = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** The summary to paste into Claude. Never the Garmin key or the birthday. */
+/** The summary for Claude or GPT. Never the Garmin key or the birthday. */
 function useClaudeText(found: GarminActivity[] | GarminError | null) {
   const { t, ex, num, date: format, dayName } = useT()
   const { data } = useData()
@@ -88,8 +89,7 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
         `${t.setup.painQuestion} ${p.pain.map(x => t.pain[x]).join(', ') || c.none}.`,
       ].join('\n'),
       `${c.workouts}\n${list(workouts)}`,
-      [c.garmin, ...(error ? [g[error]] : []), ...numbers].join('\n'),
-      `${c.others}\n${others}`,
+      ...(store ? [[c.garmin, ...(error ? [g[error]] : []), ...numbers].join('\n'), `${c.others}\n${others}`] : []),
       `${c.week}\n${list(week)}`,
       [
         `${c.next}, ${format(on ?? now, 'day')}: ${dayName(next.day, next.grip)}`,
@@ -104,12 +104,13 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
   }
 }
 
-/** Only for someone with Garmin connected: otherwise nothing about Claude appears. */
-export function CopyForClaude() {
+/** By hand through Claude for someone with Garmin connected, straight from the app for someone with a GPT key. Otherwise nothing appears. */
+export function Coach() {
   const { t } = useT()
   const { store, activities, fetchRange } = useGarmin()
   const now = useToday()
   const connected = !!store
+  const { key } = useGpt()
   const [found, setFound] = useState<GarminActivity[] | GarminError | null>(null)
   /** text: the phone refused to copy, so it is shown to select by hand. */
   const [result, setResult] = useState<{ text?: string } | null>(null)
@@ -122,16 +123,20 @@ export function CopyForClaude() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the provider makes new functions on every render
   }, [connected, now])
 
-  if (!connected) return null
+  if (!connected && !key) return null
   const copy = async () => {
     const all = text()
     try { await navigator.clipboard.writeText(all); setResult({}) } catch { setResult({ text: all }) }
   }
   return <div className="box copy-claude">
-    <button type="button" className="choice wide" disabled={!found} onClick={() => void copy()}>{found ? c.copy : c.loading}</button>
-    {result && (result.text === undefined ? <p role="status">{c.copied}</p>
-      : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onClick={e => e.currentTarget.select() /* not onFocus: Safari clears that selection when the tap ends */} /></label>)}
-    <PasteAdvice />
-    <p className="muted">{c.note}</p>
+    <GetAdvice gptKey={key} summary={connected && !found ? null : text} byHand={connected}>
+      {connected && <>
+        <button type="button" className="choice wide" disabled={!found} onClick={() => void copy()}>{found ? c.copy : c.loading}</button>
+        {result && (result.text === undefined ? <p role="status">{c.copied}</p>
+          : <label>{c.refused}<textarea className="copy-text" readOnly rows={8} value={result.text} onClick={e => e.currentTarget.select() /* not onFocus: Safari clears that selection when the tap ends */} /></label>)}
+      </>}
+    </GetAdvice>
+    {key && <p className="muted">{t.gpt.sends}</p>}
+    {connected && <p className="muted">{c.note}</p>}
   </div>
 }
