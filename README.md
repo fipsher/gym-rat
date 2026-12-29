@@ -4,6 +4,8 @@ A gym coach that runs in the browser and installs on an iPhone. It builds each w
 
 The app has no account of its own. Everything you enter stays in the browser's `localStorage` on your phone, so save a backup now and then (Me → Backup). The optional Garmin connection goes through a small Worker that stores nothing (see Garmin proxy below). With Garmin connected, Copy for Claude in Progress puts a summary of your workouts, plan and Garmin numbers on the clipboard; the app sends it nowhere. Paste it into Claude, copy the answer, and tap Paste Claude’s answer: the app shows what would change in your next workouts and changes the plan when you apply it.
 
+With an OpenAI API key (Me → GPT), Ask GPT in Progress does the same without copying: the phone sends the summary straight to OpenAI and shows the answer in the same way. It works with or without Garmin. The key stays on the phone and is not in backups. OpenAI bills the API apart from a ChatGPT subscription; some ChatGPT Pro plans include monthly API credits.
+
 The advice is general. It is not from a doctor or a personal trainer.
 
 ## Install on an iPhone

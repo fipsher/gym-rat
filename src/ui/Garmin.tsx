@@ -242,7 +242,7 @@ export function GarminSetup() {
 
   return <>
     <Heading>{g.title}</Heading>
-    <div className="box garmin">
+    <div className="box service">
       <p>{g.intro}</p>
       <p className="muted">{g.hrv}</p>
       {shown && <div className="error" role="alert"><p>{g[shown]}</p></div>}
