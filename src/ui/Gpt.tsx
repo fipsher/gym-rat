@@ -68,7 +68,7 @@ export function GptSetup() {
       {!key ? form : <>
         <p role="status">{g.connected}</p>
         {pasting ? form : <button type="button" className="choice wide" onClick={() => setPasting(true)}>{g.newKey}</button>}
-        <button type="button" className="choice wide" onClick={() => { if (confirm(g.confirmDisconnect)) { disconnect(); setPasting(false); setFailed(null) } }}>{g.disconnect}</button>
+        <button type="button" className="choice wide" disabled={busy /* the new key would be saved after this */} onClick={() => { if (confirm(g.confirmDisconnect)) { disconnect(); setPasting(false); setFailed(null) } }}>{g.disconnect}</button>
       </>}
     </div>
   </>
