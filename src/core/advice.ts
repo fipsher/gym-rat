@@ -2,7 +2,7 @@ import { byId } from './catalogue'
 import { bool, exercise, isObject, list, maybe, num, oneOf, shape } from './checks'
 import { fillPlace } from './days'
 import { isHelp, isLoaded, roundNearest, stepDown, stepUp, targetKey } from './dose'
-import { anyDone, draftOn } from './draft'
+import { anyDone, draftOn, keepExtras } from './draft'
 import { canPutBack } from './pain'
 import { has } from './plan'
 import { hurts } from './select'
@@ -165,7 +165,7 @@ function follow(before: Data, d: Data, draft: Draft | null): Draft | null {
     if (now.sets === old.sets && untouched(before, d, x.swap ?? old.id ?? '')) return [[i, x]]
     return x.swap ? [[i, { done: false, swap: x.swap }]] : []
   })
-  return { ...draft, workout: day.items, items: Object.fromEntries(items) }
+  return keepExtras(draft, { ...draft, workout: day.items, items: Object.fromEntries(items) })
 }
 
 /** A workout in progress keeps its exercises and numbers, so advice has to wait until it is finished. */

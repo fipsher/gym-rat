@@ -52,8 +52,9 @@ export type DayName = Theme | 'A' | 'B'
  * filled: from the fill list, because nothing in the place's own list was suitable.
  * sets: explicit prescription or the count of a workout begun in version 1.
  * was: the exercise marked with Pain that this one stands in for, so it can be put back.
+ * extra: added to this workout by the person; never in the plan.
  */
-export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number; was?: string }
+export interface PlanItem { place: Place; main: boolean; id: string | null; filled?: true; sets?: number; was?: string; extra?: true }
 export interface TrainingDay { theme: Theme; items: PlanItem[] }
 export interface Plan { days: TrainingDay[]; /** Date extras were last chosen or declined. */ extrasSince: string; /** Date main-lift variants were last offered; missing means extrasSince. */ mainSince?: string }
 export type Feedback = 'easy' | 'good' | 'hard' | 'failed' | 'pain'

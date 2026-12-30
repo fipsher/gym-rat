@@ -7,21 +7,21 @@ import { nextDay } from './schedule'
 import type { Data } from './types'
 import { finish } from './workout'
 
-/** Isolated editor. Only a draft from this exact date belongs to the past workout. */
+/** Isolated editor. Only a draft from this exact date belongs to the past workout. Today counts once its workout is saved. */
 export function pastWorkout(d: Data, date: string, today: string): Data | null {
-  if (!isDate(date) || date >= today) return null
+  const saved = d.sessions.findLast(s => s.date === date)
+  if (!isDate(date) || (saved ? date > today : date >= today)) return null
   const prior = {
     ...d, undo: null, sessions: d.sessions.filter(s => s.date < date),
     targets: Object.fromEntries(Object.entries(d.targets).filter(([, target]) => target.last < date)),
   }
-  const saved = d.sessions.findLast(s => s.date === date)
   // The editor has no short switch, so a short workout shows every place: a swap could hide one for good.
   if (!saved && d.draft?.date === date) return { ...prior, draft: { ...d.draft, short: false } }
   const turn = saved ? d.plan!.days.findIndex(day => day.theme === saved.day) : nextDay(prior)
-  if (turn < 0) return null
-  const draft = newDraft(prior, turn, date)
+  // Its day may have left the plan since. Then nothing was missed, but exercises can still be added.
+  const draft = turn < 0 ? { date, day: saved!.day, short: false, profile: d.profile!, workout: [], items: {} } : newDraft(prior, turn, date)
   if (saved) draft.workout = draft.workout.filter(i => !saved.entries.some(e => e.id === i.id))
-  return draft.workout.some(i => i.id) ? { ...prior, draft } : null
+  return { ...prior, draft }
 }
 
 // Replaying older results against newer training targets would change today's prescription.
@@ -34,11 +34,12 @@ export const loggedOn = (d: Data, date: string): string[] =>
 
 export function savePastWorkout(d: Data, edited: Data, today: string): Data {
   const date = edited.draft?.date
-  if (!date || date >= today || !isDate(date)) return d
+  if (!date || !isDate(date)) return d
+  const saved = d.sessions.findLast(s => s.date === date)
+  if (saved ? date > today : date >= today) return d
   const result = finish(edited, date)
   if ('error' in result || result.data.sessions.length === edited.sessions.length) return d
   const session = result.data.sessions.at(-1)!
-  const saved = d.sessions.findLast(s => s.date === date)
   // These results leave the targets alone, and so must a later correction of them.
   const entries = session.entries.map(({ goal: _, ...e }) => e)
   if (saved) {

@@ -18,6 +18,7 @@ export interface Item {
   /** Days since the last workout that ease it. */ off: number
   /** Fewer than 3 sessions on this target, or restarted after a long break. */
   learning: boolean
+  /** Added to this workout by the person. */ extra?: true
 }
 
 export interface View {
@@ -107,7 +108,7 @@ function itemAt(d: Data, draft: Draft, index: number, place: PlanItem, ex: Exerc
     index, ex, off, reps, low, high, value, planned, changed: value !== planned,
     sets: work.length, prescribed, work, warmWeights: edit.warmWeights ?? [],
     done: edit.done, feedback: edit.feedback, warmUp: edit.warmPlan ?? warmUp(ex, place.main, work[0].weight ?? value),
-    learning: restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3,
+    learning: restart || (d.targets[targetKey(ex, low)]?.sessions ?? 0) < 3, ...(place.extra && { extra: true as const }),
   }
 }
 
@@ -120,13 +121,13 @@ function view(d: Data, draft: Draft, date: string, breakDate = date): View {
   const shown = shownItems(draft)
   let before = 0
   for (const [index, place] of shown.entries()) {
-    if (!place.id || (++before > 4 && draft.short && !started(draft.items[index]))) continue
+    if (!place.id || (!place.extra && ++before > 4 && draft.short && !started(draft.items[index]))) continue
     items.push(itemAt(d, draft, index, place, withStep(d, place.id), conditions))
   }
   return {
     day, items,
     missing: workout.filter(i => !i.id).map(i => i.place),
-    adjusted: p.pain.length > 0 && (workout.some(i => i.filled || hurts(p, byId[candidates[i.place][0]]))
+    adjusted: p.pain.length > 0 && (workout.some(i => !i.extra && (i.filled || hurts(p, byId[candidates[i.place][0]])))
       || (isFullBody(day) && p.pain.includes('knee'))),
     grip: gripDay(p, shown), easier: !!draft.easier,
     lighter: lighter.filter(t => items.some(i => i.ex.tags.includes(t))),

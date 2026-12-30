@@ -163,8 +163,13 @@ export const en = {
     justToday: 'Just today', fromNowOn: 'From now on', none: 'Nothing else suitable fits here.',
   },
 
+  extra: {
+    add: '+ Add an exercise', title: 'Add an exercise', text: 'It is added to this workout only. Your plan stays the same.',
+    search: 'Search by name', none: 'Nothing found. Exercises already in this workout, or not suitable for your painful areas, are not listed.',
+    remove: 'Remove from this workout', confirmRemove: 'Remove this exercise? Its sets and marks will not be saved.',
+  },
   calendar: {
-    logPast: 'Log workout', addMissed: 'Add missed exercises', allDone: 'Mark all done',
+    logPast: 'Log workout', addMore: 'Add exercises', allDone: 'Mark all done',
     review: 'Check what you did. Tap an exercise to change sets, reps or weight.',
     historyOnly: 'This updates your history without changing your training targets.',
     correct: 'Correct weights and reps', undo: 'Undo the last change',

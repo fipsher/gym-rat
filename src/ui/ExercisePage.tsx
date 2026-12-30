@@ -9,7 +9,7 @@ import { Timer, wakeAudio } from './Timer'
 
 const FEEDBACK: Feedback[] = ['easy', 'good', 'hard', 'failed', 'pain']
 
-export function ExercisePage({ item, onEdit, onSwap, onBack, onStep }: { item: Item; onStep(step?: number): void; onEdit(p: Partial<DraftItem>): void; onSwap(): void; onBack(): void }) {
+export function ExercisePage({ item, onEdit, onSwap, onRemove, onBack, onStep }: { item: Item; onStep(step?: number): void; onEdit(p: Partial<DraftItem>): void; onSwap(): void; /** Only for an added exercise. */ onRemove?(): void; onBack(): void }) {
   const { t, ex: text, num } = useT()
   const { ex, value } = item
   const counted = item.reps || (ex.kind === 'W' ? value : 0)
@@ -41,6 +41,7 @@ export function ExercisePage({ item, onEdit, onSwap, onBack, onStep }: { item: I
       if (!partial && !backOnly) onEdit({ done: true })
       onBack()
     }}>{partial ? label.saveChecked : backOnly ? label.toList : label.done}</button>
+    {onRemove && <button type="button" className="quiet" onClick={onRemove}>{t.extra.remove}</button>}
     <ExerciseGuide ex={ex} />
   </>
 }
