@@ -2,7 +2,7 @@ import { byId } from './catalogue'
 import { CARRY_SECONDS, isHelp, isLoaded, logged, targetKey } from './dose'
 import { draftOn, dropUnticked, editItem } from './draft'
 import { putBack, react } from './plan'
-import { resultOf } from './progress'
+import { afterPain, resultOf } from './progress'
 import { hurts } from './select'
 import type { Data, DraftItem, Entry, Exercise, Goal, Moved, Session, Target, WarmSet, WorkSet } from './types'
 import { askedFor, type Item, todaysWorkout } from './view'
@@ -122,6 +122,38 @@ function withTarget(targets: Data['targets'], key: string, target: Target | null
   return target ? { ...others, [key]: target } : others
 }
 
+/**
+ * Whether later Pain lowered this target without an entry of its own: no set was ticked, or it was at another rep count.
+ * A target that is newer than every entry of the exercise can only come from such a mark.
+ */
+function hurtSince(d: Data, index: number, key: string): boolean {
+  const { date } = d.sessions[index]
+  const [id] = key.split('@')
+  const later = d.sessions.slice(index + 1).flatMap(s => s.entries.filter(e => e.id === id && e.goal).map(e => ({ e, date: s.date })))
+  return later.some(({ e }) => e.feedback === 'pain' && keyOf(e) !== key)
+    || Object.entries(d.targets).some(([k, t]) => k.split('@')[0] === id && t.last > date && !later.some(x => x.date === t.last))
+}
+
+/** The target without the wrong result, but never harder than later Pain has made it. Null without such Pain. */
+function painSince(d: Data, index: number, key: string, ex: Exercise, target: Target | null): Target | null {
+  const current = d.targets[key]
+  if (!current || !hurtSince(d, index, key)) return null
+  if (!target) return current
+  const eased = afterPain(ex, target.value)
+  return { ...current, value: isHelp(ex) ? Math.max(current.value, eased) : Math.min(current.value, eased) }
+}
+
+interface Followed { index: number; key: string; ex: Exercise; target: Target | null; changes: Change[]; decided: boolean }
+
+/** Once a later workout, advice or Pain has decided, what comes before it no longer changes the plan. */
+function settle(d: Data, { index, key, ex, target, changes, decided }: Followed): { targets: Data['targets']; changes: Change[] } {
+  const eased = decided ? null : painSince(d, index, key, ex, target)
+  return {
+    targets: decided ? d.targets : withTarget(d.targets, key, eased ?? target),
+    changes: decided || eased ? changes.map(c => ({ ...c, now: c.now === c.was ? c.now : undefined })) : changes,
+  }
+}
+
 /** The next target, also through later workouts that started from the wrong one. */
 function followTarget(d: Data, index: number, before: Entry, after: Entry) {
   const session = d.sessions[index]
@@ -150,10 +182,7 @@ function followTarget(d: Data, index: number, before: Entry, after: Entry) {
     return { ...e, goal }
   }
   const sessions = d.sessions.map((s, i) => i <= index || decided ? s : { ...s, entries: s.entries.map(e => follow(e, i)) })
-  decided ||= advisedSince(d.targets[key])
-  const targets = decided ? d.targets : withTarget(d.targets, key, target)
-  // Once a later workout has decided, what comes before it no longer changes the plan.
-  return { targets, sessions, changes: decided ? changes.map(c => ({ ...c, now: c.now === c.was ? c.now : undefined })) : changes }
+  return { sessions, ...settle(d, { index, key, ex: exerciseOf(after), target, changes, decided: decided || advisedSince(d.targets[key]) }) }
 }
 
 /** What wrong results said about the exercise itself goes, unless another result said it too; what the right ones say comes. */
