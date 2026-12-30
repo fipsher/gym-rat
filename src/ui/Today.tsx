@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
-import { draftOn, editItem, setShort } from '../core/draft'
+import { draftOn, editItem, setLight, setShort } from '../core/draft'
 import { canPutBack, returnPainful } from '../core/pain'
 import { acceptHarder, acceptVariant, dismissNotice, equipmentStep, offerVariants, rotateIfDue, upgradeSplit } from '../core/plan'
 import { weighDue } from '../core/progress'
@@ -11,7 +11,7 @@ import { previewWorkout, todaysWorkout } from '../core/view'
 import { finish, undoFinish } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { Heading, useSaveBackup, useToday } from './common'
+import { Heading, LightSwitch, Switch, useSaveBackup, useToday } from './common'
 import { ExercisePage } from './ExercisePage'
 import { DaySummary, Row, UpcomingList } from './Exercises'
 import { EasierOffer, GetTraining } from './Garmin'
@@ -49,12 +49,15 @@ export function Today() {
 
   if (doneOn(data, date) && !draft && !again) {
     const next = previewWorkout(data, nextDay(data), date, date)
+    const last = data.sessions.findLast(s => s.date === date)!
+    const kept = last.light && last.entries.every(e => e.feedback !== 'pain')
     return <main className="page" key="done">
       <Heading>{t.today.doneTitle}</Heading>
-      <p>{t.today.doneText}</p>
+      <p>{kept ? t.today.lightDone : t.today.doneText}</p>
       {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
       {data.sessions.at(-1)?.date === date && <NewRecords sessions={data.sessions} />}
       {data.sessions.at(-1)?.date === date && <GetTraining index={data.sessions.length - 1} summaryLine />}
+      {data.sessions.at(-1)?.date === date && <LightSwitch index={data.sessions.length - 1} />}
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       {next.easier && <p className="tip">{t.claude.easierNext}</p>}
@@ -113,9 +116,8 @@ export function Today() {
     {missing.length > 0 && <p className="tip">{t.today.missing([...new Set(missing.map(p => t.place[p]))].join(', '))}</p>}
     <p className="cardio">{t.today.cardio}</p>
     {items.map(i => <Row key={i.index} item={i} onOpen={() => setOpen(i.index)} onTick={() => update(d => editItem(d, i.index, { done: !i.done }, date))} />)}
-    <button type="button" role="switch" aria-checked={draft?.short ?? false} className="switch" onClick={() => update(d => setShort(d, !draft?.short, date))}>
-      <span><b>{t.today.short}</b><small className="muted">{t.today.shortText}</small></span><i />
-    </button>
+    <Switch on={!!draft?.short} title={t.today.short} text={t.today.shortText} onClick={() => update(d => setShort(d, !draft?.short, date))} />
+    <Switch on={!!draft?.light} title={t.today.light} text={t.today.lightText} onClick={() => update(d => setLight(d, !draft?.light, date))} />
     {message && <p className="error" role="alert">{message}</p>}
     <button type="button" className="main" onClick={() => end(date)}>{t.today.finish}</button>
     {data.undo && !draft && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undoLast}</button>}

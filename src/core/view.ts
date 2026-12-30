@@ -41,7 +41,9 @@ function daysOff(d: Data, ex: Exercise, reps: number, date: string): number {
   const last = d.targets[targetKey(ex, reps)]?.last
     ?? Object.entries(d.targets).filter(([k]) => k.startsWith(`${ex.id}@`)).map(([, t]) => t.last).sort().at(-1)
   if (!last || last >= date) return 0 // a later date means the phone's clock was changed
-  return Math.max(daysBetween(last, date) >= 84 ? 56 : 0, gapSince(d, last, date))
+  // An easy workout leaves the target as it was, but the exercise was done.
+  const done = d.sessions.filter(s => s.light && s.date <= date && s.entries.some(e => e.id === ex.id)).map(s => s.date)
+  return Math.max(daysBetween([last, ...done].sort().at(-1)!, date) >= 84 ? 56 : 0, gapSince(d, last, date))
 }
 
 /** What a workout on this date asks for: the last target, eased after a break. `low` and `high` are the rep range. */

@@ -1,4 +1,5 @@
 import { CARRY_SECONDS, isLoaded, logged, targetKey } from './dose'
+import { draftOn } from './draft'
 import type { Recording } from './garmin'
 import { easePain, painful } from './pain'
 import { react } from './plan'
@@ -15,6 +16,7 @@ export function attachRecording(d: Data, session: number, rec: Recording | null)
 
 export function finish(d: Data, date: string): { data: Data } | { error: 'nothingTicked' } {
   const { day, items } = todaysWorkout(d, date)
+  const light = draftOn(d, date)?.light
   const ticked = items.flatMap(i => {
     const completed = i.work.filter(s => s.done)
     if (!completed.length) return []
@@ -22,6 +24,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
     const goal: Goal = {
       value: i.planned, least: i.reps || (isLoaded(i.ex) ? CARRY_SECONDS : i.value), high: i.high, ...(i.off >= 14 && { off: i.off }), ...(i.ex.step && { step: i.ex.step }),
       ...((log.sets < i.prescribed || !i.done) && { missed: true }), ...(i.learning && { learning: true }),
+      ...(light && i.feedback !== 'pain' && { light }),
       target: d.targets[targetKey(i.ex, i.low)] ?? null,
     }
     const entry: Entry = {
@@ -58,7 +61,7 @@ export function finish(d: Data, date: string): { data: Data } | { error: 'nothin
       ...d, plan, targets, swappedOut, draft: null, undo: before, ...(d.draft?.easier && { easierNext: undefined }),
       notices: [...eased.notices.filter(n => !notices.some(x => x.from === n.from)), ...notices],
       sessions: [...d.sessions, {
-        date, day,
+        date, day, ...(light && { light }),
         entries: ticked.map(i => i.entry),
       }],
     },

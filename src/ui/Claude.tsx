@@ -49,7 +49,7 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
     const workouts = data.sessions.filter(s => s.date <= now && daysBetween(s.date, now) < 28)
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(s => [
-        `- ${short(s.date)}, ${t.theme[s.day]}${s.garmin ? ` (${summary(s.garmin)})` : ''}`,
+        `- ${short(s.date)}, ${t.theme[s.day]}${s.light ? `. ${c.light}` : ''}${s.garmin ? ` (${summary(s.garmin)})` : ''}`,
         ...s.entries.map(e => `  - ${ex(e.id).name}: ${dose(e.id, e.sets, e.reps, e.value, e.amounts, e.weights)}${e.feedback ? `. ${t.feedback[e.feedback]}` : ''}`),
       ].join('\n'))
 
@@ -97,6 +97,7 @@ function useClaudeText(found: GarminActivity[] | GarminError | null) {
         ...(next.lighter.some(x => x !== 'legs') ? [t.today.lighter.pull] : []),
         ...(next.lighter.includes('legs') ? [t.today.lighter.legs] : []),
         ...(next.easier ? [c.easierNext] : []),
+        ...(draftOn(data, now)?.light ? [c.light] : []),
       ].join('\n'),
       `${c.plan}\n${data.plan!.days.map(planOf).join('\n')}`,
       `${c.swaps}: ${exercises.filter(e => !hurts(p, e) && !data.swappedOut.includes(e.id)).map(e => e.id).join(', ')}`,

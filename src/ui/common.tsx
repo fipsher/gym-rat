@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { byId } from '../core/catalogue'
+import { keepsTarget, markLight } from '../core/correct'
 import { parseData } from '../core/data'
 import { today } from '../core/dates'
 import type { Data } from '../core/types'
@@ -33,6 +34,22 @@ export function Heading({ children }: { children: ReactNode }) {
 
 export function Choice({ on, onClick, children, note }: { on: boolean; onClick(): void; children: ReactNode; note?: string }) {
   return <button type="button" className="choice" aria-pressed={on} onClick={onClick}>{children}{note && <small>{note}</small>}</button>
+}
+
+export function Switch({ on, onClick, title, text }: { on: boolean; onClick(): void; title: string; text: string }) {
+  return <button type="button" role="switch" aria-checked={on} className="switch" onClick={onClick}>
+    <span><b>{title}</b><small className="muted">{text}</small></span><i />
+  </button>
+}
+
+/** Makes the saved workout at `index` an easy one, or an ordinary one again. */
+export function LightSwitch({ index }: { index: number }) {
+  const { t } = useT()
+  const { data, update } = useData()
+  const date = useToday()
+  const session = data.sessions[index]
+  const on = !!session.light
+  return <Switch on={on} title={t.today.light} text={keepsTarget(data, session) ? t.today.lightOld : t.today.lightSaved} onClick={() => update(d => markLight(d, index, !on, date))} />
 }
 
 /** File picker that checks the backup and asks before handing it over. */

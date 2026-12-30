@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
 import { candidates, fillPlace, swapOptions } from './days'
 import { isLoaded, targetKey } from './dose'
-import { current, noneTicked } from './draft'
+import { current, dropUnticked } from './draft'
 import { dismissNotice, has, replaceInPlan } from './plan'
 import { afterPain } from './progress'
 import type { Data, Notice } from './types'
@@ -62,7 +62,7 @@ export function easePain(d: Data, date: string): Pick<Data, 'plan' | 'targets' |
 export const canPutBack = (d: Data, n: Notice): boolean => d.plan!.days.some(x => x.items.some(i => i.was === n.from))
 
 /** The person decides: a painful exercise returns to its places, with the lighter target it already has. */
-export const returnPainful = (d: Data, n: Notice): Data => ({
-  ...dismissNotice(d, n), undo: null, draft: noneTicked(d), swappedOut: d.swappedOut.filter(id => id !== n.from),
+export const returnPainful = (d: Data, n: Notice): Data => dropUnticked({
+  ...dismissNotice(d, n), undo: null, swappedOut: d.swappedOut.filter(id => id !== n.from),
   plan: { ...d.plan!, days: d.plan!.days.map(x => (has(x, n.from) ? x : { ...x, items: x.items.map(i => (i.was === n.from ? fillPlace(i, n.from) : i)) })) },
 })

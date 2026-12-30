@@ -51,6 +51,7 @@ export function recordsFor(sessions: Session[]) {
     .sort((a, b) => a.s.date.localeCompare(b.s.date) || a.index - b.index)
 
   for (const { s, index } of ordered) {
+    if (s.light) continue
     for (const [id, sets] of candidates(s)) {
       const ex = byId[id]
       const help = isHelp(ex)
