@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../core/dates'
-import { draftOn, editItem, setLight, setShort } from '../core/draft'
+import { current, draftOn, editItem, setLight, setShort, started } from '../core/draft'
+import { addExtra, extraChoices, removeExtra } from '../core/extra'
 import { canPutBack, returnPainful } from '../core/pain'
+import { pastWorkout, savePastWorkout } from '../core/past'
 import { acceptHarder, acceptVariant, dismissNotice, equipmentStep, offerVariants, rotateIfDue, upgradeSplit } from '../core/plan'
 import { weighDue } from '../core/progress'
 import { activitiesOn, doneOn, gymToday, nextDay } from '../core/schedule'
@@ -11,10 +13,12 @@ import { previewWorkout, todaysWorkout } from '../core/view'
 import { finish, undoFinish } from '../core/workout'
 import { useT } from '../i18n'
 import { useData } from '../store'
+import { AddExercise } from './AddExercise'
 import { Heading, LightSwitch, Switch, useSaveBackup, useToday } from './common'
 import { ExercisePage } from './ExercisePage'
 import { DaySummary, Row, UpcomingList } from './Exercises'
 import { EasierOffer, GetTraining } from './Garmin'
+import { PastEditor } from './PastEditor'
 import { NewRecords } from './Records'
 import { Swap } from './Swap'
 
@@ -24,6 +28,10 @@ export function Today() {
   const date = useToday()
   const [open, setOpen] = useState<number | null>(null)
   const [swapping, setSwapping] = useState(false)
+  const [adding, setAdding] = useState(false)
+  /** More exercises for the workout saved today. */
+  const [editor, setEditor] = useState<{ base: Data; initial: Data } | null>(null)
+  const [lastEdit, setLastEdit] = useState<{ before: Data; after: Data } | null>(null)
   const [again, setAgain] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -40,21 +48,37 @@ export function Today() {
   const back = () => { setOpen(null); setSwapping(false) }
 
   if (item && swapping) return <main className="page" key={page}>
-    <Swap name={ex(item.ex.id).name} {...swapChoices(data, item.index, date)} onBack={() => setSwapping(false)}
+    <Swap once={item.extra} name={ex(item.ex.id).name} {...swapChoices(data, item.index, date)} onBack={() => setSwapping(false)}
       onPick={(id, forGood) => { update(d => (forGood ? swapForGood : swapToday)(d, item.index, id, date)); setSwapping(false) }} />
   </main>
   if (item) return <main className="page" key={item.ex.id}>
-    <ExercisePage item={item} onStep={step => update(d => equipmentStep(d, item.ex.id, step))} onEdit={patch => update(d => editItem(d, item.index, patch, date))} onSwap={() => setSwapping(true)} onBack={back} />
+    <ExercisePage item={item} onStep={step => update(d => equipmentStep(d, item.ex.id, step))} onEdit={patch => update(d => editItem(d, item.index, patch, date))} onSwap={() => setSwapping(true)} onBack={back}
+      onRemove={item.extra && (() => {
+        if (started(draft?.items[item.index]) && !confirm(t.extra.confirmRemove)) return
+        update(d => removeExtra(d, item.index, date)); back()
+      })} />
   </main>
+  if (adding) return <main className="page" key="add">
+    <AddExercise choices={extraChoices(data, date)} onBack={() => setAdding(false)}
+      onPick={id => { update(d => addExtra(d, id, date)); setOpen(current(data, date).workout.length); setAdding(false) }} />
+  </main>
+  if (editor?.base === data) return <PastEditor initial={editor.initial} date={editor.initial.draft!.date} onCancel={() => setEditor(null)} onSave={edited => {
+    const after = savePastWorkout(data, edited, date)
+    update(d => d === data ? after : d)
+    setLastEdit({ before: data, after }); setEditor(null)
+  }} />
 
   if (doneOn(data, date) && !draft && !again) {
     const next = previewWorkout(data, nextDay(data), date, date)
     const last = data.sessions.findLast(s => s.date === date)!
+    const more = pastWorkout(data, date, date)
     const kept = last.light && last.entries.every(e => e.feedback !== 'pain')
     return <main className="page" key="done">
       <Heading>{t.today.doneTitle}</Heading>
       <p>{kept ? t.today.lightDone : t.today.doneText}</p>
       {data.undo && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undo}</button>}
+      {lastEdit?.after === data && <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.calendar.undo}</button>}
+      {more && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: more })}>{t.calendar.addMore}</button>}
       {data.sessions.at(-1)?.date === date && <NewRecords sessions={data.sessions} />}
       {data.sessions.at(-1)?.date === date && <GetTraining index={data.sessions.length - 1} summaryLine />}
       {data.sessions.at(-1)?.date === date && <LightSwitch index={data.sessions.length - 1} />}
@@ -116,6 +140,7 @@ export function Today() {
     {missing.length > 0 && <p className="tip">{t.today.missing([...new Set(missing.map(p => t.place[p]))].join(', '))}</p>}
     <p className="cardio">{t.today.cardio}</p>
     {items.map(i => <Row key={i.index} item={i} onOpen={() => setOpen(i.index)} onTick={() => update(d => editItem(d, i.index, { done: !i.done }, date))} />)}
+    <button type="button" className="choice wide" onClick={() => setAdding(true)}>{t.extra.add}</button>
     <Switch on={!!draft?.short} title={t.today.short} text={t.today.shortText} onClick={() => update(d => setShort(d, !draft?.short, date))} />
     <Switch on={!!draft?.light} title={t.today.light} text={t.today.lightText} onClick={() => update(d => setLight(d, !draft?.light, date))} />
     {message && <p className="error" role="alert">{message}</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { byId } from '../core/catalogue'
 import { keepsTarget, markLight } from '../core/correct'
 import { parseData } from '../core/data'
@@ -24,6 +24,11 @@ export function useToday(): string {
 
 /** Saves a number still being typed: tapping a button on an iPhone does not always leave the field. */
 export const leaveField = () => (document.activeElement as HTMLElement | null)?.blur()
+
+/** The − and + of a weight need its field to stay open. */
+export const leaveOnPress = ({ target }: PointerEvent) => {
+  if (target instanceof Element && target.closest('button') && !target.closest('.load-buttons')) leaveField()
+}
 
 /** Page heading. Takes focus when the page opens, so screen readers follow the navigation. */
 export function Heading({ children }: { children: ReactNode }) {

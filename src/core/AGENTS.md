@@ -4,7 +4,7 @@
 
 - The workout lifecycle is split by subject. draft.ts holds the workout in
   progress, view.ts works out what a workout asks for, swap.ts exchanges
-  exercises, and workout.ts finishes a workout and undoes that. pain.ts handles
+  exercises, extra.ts adds ones the plan does not have, and workout.ts finishes a workout and undoes that. pain.ts handles
   Pain marks, plan.ts changes the plan, past.ts logs an earlier day and
   correct.ts corrects a saved one. advice.ts reads Claude's answer and applies it.
 - These files call schedule.ts for calendar decisions, days.ts for plan

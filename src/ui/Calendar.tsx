@@ -1,28 +1,23 @@
-import { useState, type PointerEvent } from 'react'
+import { useState } from 'react'
 import { byId } from '../core/catalogue'
 import { correctEntry, correctSession, savedItem } from '../core/correct'
 import { ACTIVITIES } from '../core/data'
 import { addDays, weekday } from '../core/dates'
 import { gripDay } from '../core/days'
-import { draftOn, editItem } from '../core/draft'
-import { historyOnly, loggedOn, pastWorkout, savePastWorkout } from '../core/past'
+import { draftOn } from '../core/draft'
+import { pastWorkout, savePastWorkout } from '../core/past'
 import { saveWeek } from '../core/plan'
 import { activitiesOn, dayOn, dayStatus, lighterTags, moveGym, nextMonday, skipGym, toggleActivity } from '../core/schedule'
-import { swapChoices, swapToday } from '../core/swap'
 import type { Data, Entry, Session } from '../core/types'
 import { previewWorkout, todaysWorkout } from '../core/view'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { Choice, Heading, LightSwitch, leaveField, useToday } from './common'
+import { Choice, Heading, LightSwitch, leaveOnPress, useToday } from './common'
 import { DaySummary, Preview, Row, UpcomingList } from './Exercises'
+import { PastEditor } from './PastEditor'
 import { SetTable } from './SetTable'
-import { Swap } from './Swap'
 import { WeekGrid } from './WeekGrid'
 
-/** The − and + of a weight need its field to stay open. */
-const leaveOnPress = ({ target }: PointerEvent) => {
-  if (target instanceof Element && target.closest('button') && !target.closest('.load-buttons')) leaveField()
-}
 const firstOf = (date: string) => `${date.slice(0, 7)}-01`
 const nextMonth = (first: string) => firstOf(addDays(first, 31))
 
@@ -96,6 +91,9 @@ export function Calendar() {
     setMessage(t.calendar.added(dayName(added.day, added.grip)))
   }
 
+  const editPast = (label: string) => past &&
+    <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>{label}</button>
+
   const days: string[] = []
   for (let d = month; d < nextMonth(month); d = addDays(d, 1)) days.push(d)
 
@@ -141,14 +139,13 @@ export function Calendar() {
       {upcoming?.easier && <p className="muted">{t.claude.easierNext}</p>}
       {lastEdit?.after === data && lastEdit.date === sel &&
         <button type="button" className="quiet" onClick={() => update(d => d === lastEdit.after ? lastEdit.before : d)}>{t.calendar.undo}</button>}
-      {past && <button type="button" className="choice wide" onClick={() => setEditor({ base: data, initial: past })}>
-        {done.length ? t.calendar.addMissed : t.calendar.logPast}
-      </button>}
+      {!done.length && editPast(t.calendar.logPast)}
       {done.map((s, i) => <div key={i}>
         <Preview items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />
         {s.entries.some(e => e.sets) && <button type="button" className="quiet" onClick={() => setFixing({ base: data, index: data.sessions.indexOf(s) })}>{t.calendar.correct}</button>}
         <LightSwitch index={data.sessions.indexOf(s)} />
       </div>)}
+      {done.length > 0 && editPast(t.calendar.addMore)}
       {upcoming && <>
         <button type="button" className="quiet" aria-expanded={showList} onClick={() => setShowList(!showList)}>{showList ? t.calendar.hideExercises : t.calendar.showExercises}</button>
         {showList && <UpcomingList items={upcoming.items} />}
@@ -164,41 +161,6 @@ export function Calendar() {
     </div>}
     <p className="muted">{t.calendar.missedNote}</p>
     {!moving && <button type="button" className="quiet" onClick={() => { setMessage(''); setEditingWeek(true) }}>{t.calendar.changeWeek}</button>}
-  </main>
-}
-
-function PastEditor({ initial, date, onCancel, onSave }: {
-  initial: Data; date: string; onCancel(): void; onSave(edited: Data): void
-}) {
-  const { t, ex, date: format, dayName } = useT()
-  const { data } = useData()
-  const [edited, setEdited] = useState(initial)
-  const [open, setOpen] = useState<number | null>(null)
-  const [swapping, setSwapping] = useState(false)
-  const { items, day, grip } = todaysWorkout(edited, date)
-  const selected = items.some(i => i.work.some(s => s.done))
-  const item = items.find(i => i.index === open)
-  if (item && swapping) return <main className="page" key="swap">
-    <Swap once name={ex(item.ex.id).name} {...swapChoices(edited, item.index, date, loggedOn(data, date))} onBack={() => setSwapping(false)}
-      onPick={id => { setEdited(d => swapToday(d, item.index, id, date)); setSwapping(false) }} />
-  </main>
-  return <main className="page" key="past" onPointerDownCapture={leaveOnPress}>
-    <button type="button" className="back" onClick={onCancel}><span aria-hidden>‹ </span>{t.cancel}</button>
-    <Heading>{format(date, 'record')}</Heading>
-    <h2>{dayName(day, grip)}</h2>
-    <p>{t.calendar.review}</p>
-    {historyOnly(data, date) && <p className="muted">{t.calendar.historyOnly}</p>}
-    <button type="button" className="quiet" disabled={items.every(i => i.done)}
-      onClick={() => setEdited(d => items.reduce((next, i) => editItem(next, i.index, { done: true }, date), d))}>{t.calendar.allDone}</button>
-    {items.map(i => <div key={i.index}>
-      <Row item={i} onOpen={() => setOpen(open === i.index ? null : i.index)}
-        onTick={() => setEdited(d => editItem(d, i.index, { done: !i.done }, date))} />
-      {open === i.index && <>
-        <button type="button" className="quiet" onClick={() => setSwapping(true)}>{t.exercise.swap}</button>
-        <SetTable item={i} onEdit={patch => setEdited(d => editItem(d, i.index, patch, date))} />
-      </>}
-    </div>)}
-    <button type="button" className="main" disabled={!selected} onClick={() => onSave(edited)}>{t.save}</button>
   </main>
 }
 

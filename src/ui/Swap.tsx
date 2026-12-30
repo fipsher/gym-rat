@@ -3,6 +3,13 @@ import { useT } from '../i18n'
 import { Choice, Heading } from './common'
 import { Demo } from './Demo'
 
+export function PickRow({ id, onPick }: { id: string; onPick(): void }) {
+  const { ex } = useT()
+  return <div className="exercise">
+    <button type="button" className="open" onClick={onPick}><Demo id={id} still /><span className="grow"><b>{ex(id).name}</b><small className="muted">{ex(id).why}</small></span></button>
+  </div>
+}
+
 /** With `once` the swap counts for this workout only, so there is nothing to choose. */
 export function Swap({ name, suggested, all, once, onPick, onBack }: {
   name: string; suggested: string[]; all: string[]; once?: boolean; onPick(id: string, forGood: boolean): void; onBack(): void
@@ -10,9 +17,7 @@ export function Swap({ name, suggested, all, once, onPick, onBack }: {
   const { t, ex } = useT()
   const [forGood, setForGood] = useState(false)
   const [any, setAny] = useState(false)
-  const row = (id: string) => <div className="exercise" key={id}>
-    <button type="button" className="open" onClick={() => onPick(id, forGood)}><Demo id={id} still /><span className="grow"><b>{ex(id).name}</b><small className="muted">{ex(id).why}</small></span></button>
-  </div>
+  const row = (id: string) => <PickRow key={id} id={id} onPick={() => onPick(id, forGood)} />
   return <>
     <button type="button" className="back" onClick={onBack}>‹ {t.back}</button>
     <Heading>{t.swap.title(name)}</Heading>

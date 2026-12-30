@@ -1,4 +1,6 @@
+import { byId } from './catalogue'
 import { nextDay } from './schedule'
+import { hurts } from './select'
 import type { Data, Draft, DraftItem, PlanItem } from './types'
 
 /** next: this is the very next workout, which may have been asked to be easier. */
@@ -42,9 +44,17 @@ export const setLight = (d: Data, on: boolean, date: string): Data =>
 export const setEasier = (d: Data, on: boolean, date: string): Data =>
   ({ ...edit(d, date, ({ easier: _, ...draft }) => (on ? { ...draft, easier: true } : draft)), ...(!on && { easierNext: undefined }) })
 
-/** After a plan change: a draft with nothing ticked goes so that Today shows the new plan. The choice of an easy workout stays. */
+/** Carries the added exercises over to a workout made anew, unless it has them now or they hurt since. */
+export function keepExtras(from: Draft, to: Draft): Draft {
+  const now = shownItems(to).map(x => x.id)
+  const extras = shownItems(from).filter(x => x.extra && !now.includes(x.id) && !hurts(to.profile, byId[x.id!]))
+  return extras.length ? { ...to, workout: [...to.workout, ...extras] } : to
+}
+
+/** After a plan change: a draft with nothing ticked goes so that Today shows the new plan. An easy workout and added exercises stay. */
 export function dropUnticked(d: Data): Data {
   if (!d.draft || anyDone(d.draft)) return d
-  const { date, light } = d.draft
-  return { ...d, draft: light ? { ...newDraft(d, nextDay(d), date, true), light } : null }
+  const { date, light, workout } = d.draft
+  if (!light && !workout.some(i => i.extra)) return { ...d, draft: null }
+  return { ...d, draft: keepExtras(d.draft, { ...newDraft(d, nextDay(d), date, true), ...(light && { light }) }) }
 }
