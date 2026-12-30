@@ -89,6 +89,10 @@ export const en = {
     progress: (done: number, of: number) => `${done} of ${of} done. Tap an exercise to open it.`,
     cardio: 'First: 5 minutes of easy cardio',
     short: 'Short on time', shortText: 'Keeps the four most important exercises',
+    light: 'Easy workout', lightText: 'Use lighter weights. Your next weights, charts and records stay as they are. Only Pain marks count.',
+    lightDone: 'Well done. This was an easy workout, so your next weights stay as they were.',
+    lightSaved: 'This workout does not change your next weights, charts and records. Only Pain marks count.',
+    lightOld: 'Charts and records leave this workout out. It is too old to give your earlier weights back.',
     lighter: { pull: 'Fewer pulling and grip sets: climbing is the next day.', legs: 'Fewer leg sets: dance is the next day.' },
     adjusted: 'Adjusted for your painful areas.',
     missing: (places: string) => `Left out because nothing suitable remains with your painful areas: ${places}.`,
@@ -272,6 +276,7 @@ export const en = {
     busy: 'You have a workout in progress. Finish it first, then apply the changes.',
     nothing: (from: string) => `${from} suggests no changes. Go on with your plan.`, apply: 'Apply to my plan',
     easier: 'Next workout: one set fewer for each exercise', easierNext: 'One set fewer than usual in this workout.',
+    light: 'Easy workout by choice: the light weights are not a loss of strength.',
     also: (days: string) => `Also changes: ${days}.`,
     swap: (from: string, to: string) => `${from} → ${to}`,
     problem: {

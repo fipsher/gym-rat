@@ -74,6 +74,7 @@ export interface Goal {
   /** Days off it was eased for, if long enough to matter. */ off?: number; /** The plan was built anew since. */ oldPlan?: true
   /** Weight step at the time. */ step?: number; /** A set was left out. */ missed?: true; learning?: true; target: Target | null
   /** Easier exercises this result put in the plan. */ moved?: Moved[]
+  /** Of an easy workout, so it does not count for the target. Pain always does. */ light?: true
 }
 export interface Entry {
   /** Missing when the workout did not touch the targets, and in older saves. */ goal?: Goal
@@ -81,13 +82,14 @@ export interface Entry {
   amounts?: number[]; weights?: number[]; warmWeights?: number[]
   id: string; sets: number; reps: number; value: number; feedback?: Feedback
   /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
-export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording }
+export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording; /** An easy workout by choice: charts, records and targets leave it out. */ light?: true }
 export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string; /** Marked with Pain, then swapped away in this workout. */ hurt?: string[] }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string
   day: DayName; short: boolean; profile: Profile; workout: PlanItem[]
   /** One set fewer, after poor recovery or on Claude's advice. */ easier?: true
+  /** An easy workout by choice, see Session. */ light?: true
   /** By index in workout. */ items: Partial<Record<string, DraftItem>>
 }
 export interface Measurement { date: string; weightKg?: number; waist?: number; hips?: number; arm?: number }

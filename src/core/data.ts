@@ -21,7 +21,7 @@ const dataShape = shape({
   version: oneOf(2),
   plan: orNull(shape({ days: some(shape({ theme: oneOf(...THEMES), items: workout })), extrasSince: isDate, mainSince: maybe(isDate) })),
   sessions: list(shape({
-    date: isDate, day: dayName, entries,
+    date: isDate, day: dayName, entries, light: maybe(oneOf(true)),
     garmin: maybe(shape({ id: v => Number.isInteger(v) && (v as number) > 0, minutes: num, hr: maybe(num), kcal: maybe(num) })),
   })),
   weighEvery: maybe(v => Number.isInteger(v) && (v as number) >= 1),
@@ -31,7 +31,7 @@ const dataShape = shape({
   timerMuted: maybe(bool),
   easierNext: maybe(oneOf(true)),
   draft: orNull(shape({
-    date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)),
+    date: isDate, day: dayName, short: bool, profile, workout, items: record(v => /^\d+$/.test(v as string), draftItem), easier: maybe(oneOf(true)), light: maybe(oneOf(true)),
   })),
 })
 const valid = (v: unknown) => {

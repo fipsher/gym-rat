@@ -13,7 +13,7 @@ import type { Data, Entry, Session } from '../core/types'
 import { previewWorkout, todaysWorkout } from '../core/view'
 import { useT } from '../i18n'
 import { useData } from '../store'
-import { Choice, Heading, leaveField, useToday } from './common'
+import { Choice, Heading, LightSwitch, leaveField, useToday } from './common'
 import { DaySummary, Preview, Row, UpcomingList } from './Exercises'
 import { SetTable } from './SetTable'
 import { Swap } from './Swap'
@@ -147,6 +147,7 @@ export function Calendar() {
       {done.map((s, i) => <div key={i}>
         <Preview items={s.entries.map(e => ({ ...e, ex: byId[e.id] }))} />
         {s.entries.some(e => e.sets) && <button type="button" className="quiet" onClick={() => setFixing({ base: data, index: data.sessions.indexOf(s) })}>{t.calendar.correct}</button>}
+        <LightSwitch index={data.sessions.indexOf(s)} />
       </div>)}
       {upcoming && <>
         <button type="button" className="quiet" aria-expanded={showList} onClick={() => setShowList(!showList)}>{showList ? t.calendar.hideExercises : t.calendar.showExercises}</button>

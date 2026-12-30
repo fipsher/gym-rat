@@ -158,3 +158,11 @@ test('in Ukrainian', async () => {
   expect(text).toContain('Сон 5,6 год')
   expect(text).not.toMatch(/undefined|NaN|\[object/)
 })
+
+test('an easy workout is named, so its weights do not read as lost strength', async () => {
+  garmin()
+  const user = await progress({ sessions: sessions.map((s, i) => (i === 2 ? { ...s, light: true } : s)) })
+  const text = await copied(user)
+  expect(text.match(/Easy workout by choice/g)).toHaveLength(1)
+  expect(text).toMatch(/1 Dec, .*Easy workout by choice: .* \(58 min/)
+})

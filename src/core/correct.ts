@@ -1,6 +1,6 @@
 import { byId } from './catalogue'
 import { CARRY_SECONDS, isHelp, isLoaded, logged, targetKey } from './dose'
-import { anyDone, draftOn, editItem } from './draft'
+import { draftOn, dropUnticked, editItem } from './draft'
 import { putBack, react } from './plan'
 import { resultOf } from './progress'
 import { hurts } from './select'
@@ -66,10 +66,39 @@ export function correctSession(d: Data, index: number, entries: Entry[], today: 
   if (!session || entries.length !== session.entries.length) return d
   const changed = entries.flatMap((after, at) => same(session.entries[at], after) ? [] : [at])
   if (!changed.length) return d
-  const fixed = changed.reduce((all, at) => correctOne(all, index, at, entries[at]), d)
-  const draft = fixed.plan === d.plan || anyDone(d.draft) ? d.draft : null
-  return keepTicked(d, { ...fixed, draft, undo: null }, changed.map(at => entries[at].id), today)
+  return { ...correctAll(d, index, entries, changed, today), undo: null }
 }
+
+function correctAll(d: Data, index: number, entries: Entry[], changed: number[], today: string): Data {
+  const fixed = changed.reduce((all, at) => correctOne(all, index, at, entries[at]), d)
+  return keepTicked(d, fixed.plan === d.plan ? fixed : dropUnticked(fixed), changed.map(at => entries[at].id), today)
+}
+
+/**
+ * Makes a saved workout an easy one, or an ordinary one again: its results stop counting for the next weights, or count
+ * after all. Pain counts either way.
+ */
+export function markLight(d: Data, index: number, on: boolean, today: string): Data {
+  const session = d.sessions[index]
+  if (!session || !!session.light === on) return d
+  const entries = session.entries.map((e): Entry => {
+    if (!e.goal || e.feedback === 'pain') return e
+    return { ...e, goal: marked(e.goal, on) }
+  })
+  const after = correctAll(d, index, entries, entries.flatMap((e, at) => (e === session.entries[at] ? [] : [at])), today)
+  const sessions = after.sessions.map((s, i) => (i === index ? marked(s, on) : s))
+  // Undo takes back the newest workout as a whole, so it still fits when that is the one marked.
+  const undo = index === d.sessions.length - 1 ? d.undo : null
+  return { ...after, sessions, undo: undo?.draft ? { ...undo, draft: marked(undo.draft, on) } : undo }
+}
+
+function marked<T extends { light?: true }>({ light: _, ...rest }: T, on: boolean): T {
+  return { ...rest, ...(on && { light: true }) } as T
+}
+
+/** Saved before goals were kept, and still behind a next weight: marking it easy cannot give the weight before it back. */
+export const keepsTarget = (d: Data, session: Session) =>
+  session.entries.some(e => !e.goal && e.feedback !== 'pain' && d.targets[keyOf(e)]?.last === session.date)
 
 type Event = 'easier' | 'offerHarder' | undefined
 /** What a result said about the exercise itself, before and after the correction. */

@@ -1,7 +1,7 @@
 import { byId } from './catalogue'
 import { daysBetween } from './dates'
 import { buildPlan, fillPlace, gymDayCount, refreshExtras, swapOptions } from './days'
-import { anyDone, draftOn, noneTicked } from './draft'
+import { anyDone, draftOn, dropUnticked } from './draft'
 import { easierOf, harderOf, variantOf } from './progress'
 import { changeWeek } from './schedule'
 import { extrasDue, isEligible } from './select'
@@ -56,10 +56,9 @@ export function react(d: Data, from: string, event: 'easier' | 'offerHarder' | u
 export const putBack = (plan: Plan, from: string, moved: Moved[]): Plan => moved.reduce((all, { day, to }) =>
   replaceInPlan(all, to, x => (x.theme === day && !has(x, from) ? from : undefined)), plan)
 
-const rebuild = (d: Data, date: string): Data => ({
+const rebuild = (d: Data, date: string): Data => dropUnticked({
   ...d, sessions: d.sessions.map(s => ({ ...s, entries: s.entries.map(e => (e.goal ? { ...e, goal: { ...e.goal, oldPlan: true as const } } : e)) })),
   plan: buildPlan(d.profile!, gymDayCount(d.weeks), d.swappedOut, date), notices: [], undo: null,
-  draft: d.draft && anyDone(d.draft) ? d.draft : null, // nothing ticked: the change counts at once
 })
 
 // Existing installations may still have the original two-day split. Never replace a live draft.
@@ -97,11 +96,11 @@ export function rotateIfDue(d: Data, date: string): Data {
     const from = d.plan!.days[n].items[i].id
     return from && item.id && from !== item.id ? [{ kind: 'rotated' as const, from, to: item.id }] : []
   }))
-  return { ...d, plan, undo: null, draft: noneTicked(d), notices: [...d.notices.filter(n => n.kind !== 'rotated'), ...rotated] }
+  return dropUnticked({ ...d, plan, undo: null, notices: [...d.notices.filter(n => n.kind !== 'rotated'), ...rotated] })
 }
 
-export const acceptVariant = (d: Data, n: Notice): Data => ({
-  ...dismissNotice(d, n), undo: null, draft: noneTicked(d), swappedOut: d.swappedOut.filter(id => id !== n.to),
+export const acceptVariant = (d: Data, n: Notice): Data => dropUnticked({
+  ...dismissNotice(d, n), undo: null, swappedOut: d.swappedOut.filter(id => id !== n.to),
   plan: replaceInPlan(d.plan!, n.from, x => (has(x, n.to) ? undefined : n.to)),
 })
 
@@ -114,5 +113,5 @@ export function offerVariants(d: Data, date: string): Data {
       && !d.swappedOut.includes(variantOf[i.id]) && !plan.days.some(x => has(x, variantOf[i.id!])))
     return lift ? [{ kind: 'variant' as const, from: lift.id!, to: variantOf[lift.id!] }] : []
   }).filter((o, i, all) => all.findIndex(x => x.from === o.from) === i) // one tip per lift, even when two days share it
-  return { ...d, plan: { ...plan, mainSince: date }, undo: null, draft: noneTicked(d), notices: [...d.notices.filter(n => n.kind !== 'variant'), ...offers] }
+  return dropUnticked({ ...d, plan: { ...plan, mainSince: date }, undo: null, notices: [...d.notices.filter(n => n.kind !== 'variant'), ...offers] })
 }

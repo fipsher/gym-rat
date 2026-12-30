@@ -95,9 +95,10 @@ export function applyResult(
 
 /**
  * What a logged result makes of the target the workout started from.
- * Null keeps that target: a set was missed or cut short. Pain makes it lighter.
+ * Null keeps that target: the workout was an easy one, or a set was missed or cut short. Pain makes it lighter.
  */
 export function resultOf(ex: Exercise, e: Entry, goal: Goal, date: string, birthday: string): ReturnType<typeof applyResult> | null {
+  if (goal.light) return null
   const least = Math.min(...(e.amounts ?? [e.reps || e.value]))
   const incomplete = !!e.weights || goal.missed || least < goal.least
   const old = goal.target
@@ -129,10 +130,10 @@ export function weeklySets(d: Data, today: string) {
 
 export interface Series { id: string; reps: number; unit: 'kg' | 'reps' | 'seconds'; points: { date: string; value: number }[]; last: { sets: number; reps: number; amounts?: number[]; weights?: number[] } }
 
-/** One line per exercise and rep count, most recently done first. */
+/** One line per exercise and rep count, most recently done first. Easy workouts would look like lost strength. */
 export function seriesFor(d: Data): Series[] {
   const lines = new Map<string, Series>()
-  for (const s of d.sessions) for (const { id, sets, reps, value, low, amounts, weights } of s.entries) {
+  for (const s of d.sessions) if (!s.light) for (const { id, sets, reps, value, low, amounts, weights } of s.entries) {
     const bottom = low ?? reps
     const key = `${id}@${bottom}`
     const line = lines.get(key)

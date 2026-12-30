@@ -35,8 +35,16 @@ export const editItem = (d: Data, index: number, patch: Partial<DraftItem>, date
 
 export const setShort = (d: Data, short: boolean, date: string): Data => edit(d, date, draft => ({ ...draft, short }))
 
+/** An easy workout by choice: it is logged, but the next weights, charts and records leave it out. */
+export const setLight = (d: Data, on: boolean, date: string): Data =>
+  edit(d, date, ({ light: _, ...draft }) => (on ? { ...draft, light: true } : draft))
+
 export const setEasier = (d: Data, on: boolean, date: string): Data =>
   ({ ...edit(d, date, ({ easier: _, ...draft }) => (on ? { ...draft, easier: true } : draft)), ...(!on && { easierNext: undefined }) })
 
-/** The stored draft only if something is ticked; otherwise a plan change drops it so Today shows the new plan. */
-export const noneTicked = (d: Data) => d.draft && anyDone(d.draft) ? d.draft : null
+/** After a plan change: a draft with nothing ticked goes so that Today shows the new plan. The choice of an easy workout stays. */
+export function dropUnticked(d: Data): Data {
+  if (!d.draft || anyDone(d.draft)) return d
+  const { date, light } = d.draft
+  return { ...d, draft: light ? { ...newDraft(d, nextDay(d), date, true), light } : null }
+}
