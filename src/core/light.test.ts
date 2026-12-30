@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { correctEntry, correctSession, keepsTarget, markLight } from './correct'
 import { parseData } from './data'
 import { addDays } from './dates'
@@ -130,4 +130,41 @@ test('an easy workout left unfinished stays easy when it is saved later', () => 
 test('a broken mark is refused', () => {
   const d = light(40)
   expect(parseData(JSON.stringify({ ...d, sessions: d.sessions.map(s => ({ ...s, light: 'yes' })) }))).toMatchObject({ ok: false })
+})
+
+describe('Pain marked after the workout that becomes easy', () => {
+  const later = addDays(D, 1)
+  /** Pain on bench press in a workout that ended without a ticked set. */
+  const hurts = (d: Data) => {
+    const next = editItem({ ...d, plan: { ...d.plan!, days: [d.plan!.days[0]] } }, 'bench-press', { feedback: 'pain' }, later)
+    return done(next, later)
+  }
+  test('keeps the lighter weight, also when no set was ticked', () => {
+    for (const weight of [40, 60, 80]) {
+      const after = hurts(done(lift(start(), weight)))
+      expect(after.sessions).toHaveLength(2)
+      const easy = markLight(after, 1, true, later)
+      expect(easy.targets[KEY].value).toBeLessThanOrEqual(after.targets[KEY].value)
+      expect(easy.targets[KEY].value).toBeLessThan(60) // what it was before both
+      expect([easy.targets[KEY].last, easy.plan]).toEqual([later, after.plan])
+      expect(markLight(easy, 1, false, later).targets[KEY].value).toBeLessThanOrEqual(after.targets[KEY].value)
+    }
+  })
+  test('keeps it for an exercise that had no weight before', () => {
+    const after = hurts(done(lift(fresh(), 40)))
+    expect(markLight(after, 0, true, later).targets).toEqual(after.targets)
+  })
+  test('keeps it when the Pain was at another rep count', () => {
+    const d = done(lift(start(), 60))
+    const entry = { id: 'bench-press', sets: 2, reps: 10, value: 40, feedback: 'pain' as const, goal: { value: 40, least: 10, high: 12, target: null } }
+    const after = { ...d, targets: { ...d.targets, [KEY]: { ...d.targets[KEY], value: 52.5 } }, sessions: [...d.sessions, { date: later, day: 'fullB' as const, entries: [entry] }] }
+    expect(markLight(after, 1, true, later).targets[KEY].value).toBe(52.5)
+  })
+  test('a mistyped heavy weight can still be corrected', () => {
+    const after = hurts(done(lift(start(), 400)))
+    expect(after.targets[KEY].value).toBeGreaterThan(300)
+    const work = Array.from({ length: 3 }, () => ({ amount: 8, weight: 40, done: true }))
+    const fixed = correctSession(after, 1, after.sessions[1].entries.map(e => correctEntry(e, work)), later)
+    expect(fixed.targets[KEY].value).toBeLessThan(42.5)
+  })
 })
