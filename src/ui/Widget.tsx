@@ -55,7 +55,7 @@ function Exchange() {
     const copied = await Promise.resolve().then(() => navigator.clipboard.readText()).catch(() => '')
     if (parseResult(copied).ok) read(copied)
   }
-  if (result) return <Preview result={result} onCancel={() => setResult(null)} onSaved={(before, after) => { setResult(null); setMade({ before, after }); setMessage(w.saved) }} />
+  if (result) return <Preview result={result} onCancel={() => setResult(null)} onSaved={(before, after, later) => { setResult(null); setMade({ before, after }); setMessage(later ? w.savedLater : w.saved) }} />
   return <>
     <div className="two">
       <button type="button" className="choice" onClick={() => void open()}>{w.paste}</button>
@@ -74,7 +74,7 @@ function Exchange() {
   </>
 }
 
-function Preview({ result, onCancel, onSaved }: { result: WidgetResult; onCancel(): void; onSaved(before: Data, after: Data): void }) {
+function Preview({ result, onCancel, onSaved }: { result: WidgetResult; onCancel(): void; onSaved(before: Data, after: Data, later: boolean): void }) {
   const { t, ex, dayName, date: format } = useT()
   const { data, update } = useData()
   const date = useToday()
@@ -91,7 +91,7 @@ function Preview({ result, onCancel, onSaved }: { result: WidgetResult; onCancel
   const save = () => {
     if (!('data' in outcome)) return
     update(d => (d === data ? outcome.data : d))
-    onSaved(data, outcome.data)
+    onSaved(data, outcome.data, outcome.historyOnly)
   }
   return <section aria-label={w.from}>
     <h2>{w.from}</h2>
@@ -101,6 +101,7 @@ function Preview({ result, onCancel, onSaved }: { result: WidgetResult; onCancel
     </li>)}</ul>
     {result.easier && <p className="muted">{w.easier}</p>}
     {'problem' in outcome ? <p className="error" role="alert">{w.problem[outcome.problem]}</p> : <>
+      {outcome.historyOnly && <p className="muted">{w.later}</p>}
       {outcome.replaces && <p className="tip">{w.replaces}</p>}
       <button type="button" className="main" onClick={save}>{w.saveWorkout}</button>
     </>}

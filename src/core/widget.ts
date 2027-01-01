@@ -6,7 +6,8 @@ import { THEMES } from './days'
 import { isHelp, isLoaded, leastWeight } from './dose'
 import { anyDone, draftOn, dropUnticked, newDraft, shownItems } from './draft'
 import { extraPlace } from './extra'
-import { pastWorkout, savePastWorkout } from './past'
+import { easePain } from './pain'
+import { historyOnly, pastWorkout, savePastWorkout } from './past'
 import { activitiesOn, doneOn, nextDay } from './schedule'
 import type { Data, Draft, DraftItem, Exercise, Feedback, Theme } from './types'
 import { previewWorkout, todaysWorkout, type Item, type View } from './view'
@@ -144,7 +145,19 @@ function fill(d: Data, draft: Draft, result: WidgetResult): Draft {
   return { ...draft, workout, items, ...(result.easier && { easier: true as const }) }
 }
 
-export type Import = { problem: 'future' | 'saved' | 'nothing' } | { data: Data; /** Ticks made in the app that saving replaces. */ replaces: boolean }
+export type Import = { problem: 'future' | 'saved' | 'nothing' } | {
+  data: Data; /** Ticks made in the app that saving replaces. */ replaces: boolean
+  /** A later workout is there, so the next weights stay as they are. */ historyOnly: boolean
+}
+
+/** Pain changes the plan from now on, also where the workout itself is only history. */
+function easeNow(d: Data, draft: Draft, today: string): Data {
+  return dropUnticked({ ...d, ...easePain({ ...d, draft }, today), undo: null })
+}
+
+/** Pain before the first set is saved nowhere but in the targets, which then carry the day it was saved. */
+const painSaved = (d: Data, { date, items }: WidgetResult) => items.filter(i => i.feedback === 'pain')
+  .every(i => Object.entries(d.targets).some(([k, x]) => k.startsWith(`${i.id}@`) && x.last >= date))
 
 /** Saves the widget's workout as if it had been ticked in the app on that day. */
 export function importResult(d: Data, result: WidgetResult, today: string): Import {
@@ -152,21 +165,20 @@ export function importResult(d: Data, result: WidgetResult, today: string): Impo
   if (date > today) return { problem: 'future' }
   if (d.sessions.some(s => s.date === date && s.day === result.day)) return { problem: 'saved' }
   if (!reported(result).length) return { problem: 'nothing' }
+  const unticked = !result.items.some(i => i.sets.some(s => s.done))
+  if (unticked && painSaved(d, result)) return { problem: 'saved' }
+  const draft = fill(d, baseFor(d, result), result)
   if (date === today) {
-    const done = finish({ ...d, draft: fill(d, baseFor(d, result), result) }, today)
-    return 'error' in done ? { problem: 'nothing' } : { data: undoable(d, done.data), replaces: anyDone(draftOn(d, today)) }
+    const done = finish({ ...d, draft }, today)
+    return 'error' in done ? { problem: 'nothing' } : { data: undoable(d, done.data), replaces: anyDone(draftOn(d, today)), historyOnly: false }
   }
-  const replaces = d.draft?.date === date && anyDone(d.draft)
-  if (!result.items.some(i => i.sets.some(s => s.done))) {
-    // Stopped before the first set: there is nothing to log for that day, but the pain changes the plan from now on.
-    const done = finish({ ...d, draft: fill(d, baseFor(d, result), result) }, today)
-    if ('error' in done) return { problem: 'nothing' }
-    return { data: dropUnticked({ ...done.data, draft: d.draft?.date === date ? null : d.draft }), replaces }
-  }
-  const second = doneOn(d, date)
+  const mine = d.draft?.date === date, replaces = mine && anyDone(d.draft)
+  // Stopped before the first set: there is nothing to log for that day.
+  if (unticked) return { data: easeNow({ ...d, draft: mine ? null : d.draft }, draft, today), replaces, historyOnly: false }
+  const second = doneOn(d, date), later = historyOnly(d, date, second)
   const prior = second ? { ...d, undo: null } : pastWorkout(d, date, today)!
   const data = savePastWorkout(d, { ...prior, draft: fill(d, baseFor({ ...d, sessions: prior.sessions }, result), result) }, today, second)
-  return data === d ? { problem: 'nothing' } : { data, replaces }
+  return { data: later && result.items.some(i => i.feedback === 'pain') ? easeNow(data, draft, today) : data, replaces, historyOnly: later }
 }
 
 /** Undo brings back what the app had, not the widget's ticks. */

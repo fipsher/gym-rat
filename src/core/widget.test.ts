@@ -151,6 +151,20 @@ test('pain before the first set changes the plan on a later day too', () => {
   expect(after.sessions).toHaveLength(0)
   expect(after.draft).toBeNull()
   expect(planned(after, 0)).not.toContain(r.items[0].id)
+  for (const today of [addDays(D, 1), addDays(D, 2)]) expect(importResult(after, r, today)).toEqual({ problem: 'saved' })
+})
+
+test('an older workout leaves the next weights alone, but pain in it still counts', () => {
+  const d = tick(data(), planned(data(), 0)[2]!)
+  const r = result(data(), 2, { date: addDays(D, -1) })
+  const plain = saved(importResult(d, r, D))
+  expect(plain).toMatchObject({ historyOnly: true, data: { targets: d.targets, plan: d.plan } })
+  r.items[0].feedback = 'pain'
+  const { data: after } = saved(importResult(d, r, D))
+  expect(after.sessions.at(-1)).toMatchObject({ date: addDays(D, -1), entries: [{ feedback: 'pain' }, {}] })
+  expect(after.plan!.days[0].items.map(i => i.id)).not.toContain(r.items[0].id)
+  expect(Object.keys(after.targets).filter(k => !(k in d.targets)).map(k => k.split('@')[0])).toEqual([r.items[0].id])
+  expect(after.draft).toEqual(d.draft)
 })
 
 test('the other workouts follow the one in progress', () => {

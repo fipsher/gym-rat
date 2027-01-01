@@ -289,7 +289,9 @@ export const en = {
       nothing: 'Nothing is ticked in this workout.',
     },
     from: 'Workout from the widget', replaces: 'You also ticked exercises in Gym Rat. If you save this workout, it replaces them.', easier: 'One set fewer, as you chose in the widget.',
-    saveWorkout: 'Save workout', saved: 'The workout is saved and your next weights are ready. Now update the widget.', undo: 'Undo', undone: 'The workout is taken out again.', stopped: 'Pain before the first set',
+    saveWorkout: 'Save workout', saved: 'The workout is saved and your next weights are ready. Now update the widget.', undo: 'Undo', undone: 'The workout is taken out again.',
+    savedLater: 'The workout is saved. Now update the widget.', later: 'A later workout is saved or in progress, so this one does not change your next weights. Pain still does.',
+    stopped: 'Pain before the first set',
   },
 
   claude: {
