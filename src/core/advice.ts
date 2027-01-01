@@ -29,7 +29,7 @@ const adviceShape = shape({
 })
 
 /** The JSON object that begins at this brace, if it is a whole one. Claude writes null for a field it leaves out now and then. */
-function objectAt(text: string, start: number): unknown {
+export function objectAt(text: string, start: number): unknown {
   let depth = 0, quoted = false
   for (let i = start; i < text.length; i++) {
     const x = text[i]

@@ -48,21 +48,21 @@ export const targetKey = (ex: Exercise, reps: number) => (isLoaded(ex) ? `${ex.i
 const EPS = 1e-9
 const size = (ex: Exercise, v: number) =>
   ex.step ?? (ex.kind === 'W' ? 1 : ex.kind === 'H' ? 5 : ex.kind === 'D' ? (v > 10 + EPS ? 2 : 1) : 2.5)
-const lowest = (ex: Exercise) => (ex.kind === 'B' ? 20 : isHelp(ex) ? 0 : size(ex, 0))
+export const leastWeight = (ex: Exercise) => (ex.kind === 'B' ? 20 : isHelp(ex) ? 0 : size(ex, 0))
 const floor = (ex: Exercise, v: number) => {
   const s = size(ex, v)
   return +((Math.floor(v / s + EPS) * s).toFixed(2))
 }
 
-export const roundDown = (ex: Exercise, v: number) => Math.max(lowest(ex), floor(ex, v))
+export const roundDown = (ex: Exercise, v: number) => Math.max(leastWeight(ex), floor(ex, v))
 export const stepUp = (ex: Exercise, v: number) => {
   const f = floor(ex, v)
-  return Math.max(lowest(ex), +(f + size(ex, f + EPS * 10)).toFixed(2))
+  return Math.max(leastWeight(ex), +(f + size(ex, f + EPS * 10)).toFixed(2))
 }
-export const stepDown = (ex: Exercise, v: number) => (v <= lowest(ex) ? v : roundDown(ex, v - EPS * 100))
+export const stepDown = (ex: Exercise, v: number) => (v <= leastWeight(ex) ? v : roundDown(ex, v - EPS * 100))
 export const roundNearest = (ex: Exercise, v: number) => {
   const down = floor(ex, v), up = stepUp(ex, v)
-  return Math.max(lowest(ex), up - v <= v - down + EPS ? up : down)
+  return Math.max(leastWeight(ex), up - v <= v - down + EPS ? up : down)
 }
 
 /** What to start with at this rep count: earlier history first, then a known weight, then the estimate. */

@@ -12,6 +12,7 @@ files you change. Paths in all guides are relative to the repository root.
 - [App and content](src/AGENTS.md) covers React, storage, localization and media.
 - [Core](src/core/AGENTS.md) covers training rules, dates and saved data.
 - [Garmin Worker](worker/AGENTS.md) covers the proxy and its tests.
+- [Widget](widget/AGENTS.md) covers the Scriptable widget for the iPhone.
 
 See README.md for installation and deployment. The dated plans and specs in
 docs/superpowers/ explain prior decisions. Check current code and tests before

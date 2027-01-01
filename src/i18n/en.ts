@@ -265,6 +265,33 @@ export const en = {
     },
   },
 
+  widget: {
+    title: 'Widget',
+    intro: 'Tick your workout on the iPhone Home Screen, then bring it back here. The widget runs in the free Scriptable app and needs iOS 17 or later.',
+    steps: [
+      'Install Scriptable from the App Store.', 'Tap Copy the script below. In Scriptable, tap +, paste it, and name the script Gym Rat.',
+      'Come back here and tap Update widget. Scriptable opens and loads your plan.',
+      'For recovery advice, run the script in Scriptable, tap Garmin key and paste your key.',
+      'Touch and hold the Home Screen and add a large Scriptable widget. Touch and hold it, tap Edit Widget, choose the script Gym Rat, and set When Interacting to Run Script.',
+    ],
+    store: 'Scriptable in the App Store', script: 'Copy the script', scriptCopied: 'The script is copied. Paste it into Scriptable.',
+    key: 'Copy my Garmin key', keyCopied: 'The Garmin key is copied. Paste it into the script, then copy something else.',
+    update: 'Update widget', updateText: 'Update the widget after each workout and after each change of your plan. It gets your next workouts and weights.',
+    sent: 'The plan is copied. If Scriptable did not open, open it yourself and run Gym Rat.',
+    refused: 'This phone did not allow copying. Try again.',
+    paste: 'Paste workout', field: 'Workout from the widget', check: 'Show the workout',
+    bad: {
+      none: 'There is no workout here. In the widget, tap Copy results, then come back.', invalid: 'The app cannot read this workout. Copy it again in the widget.',
+      newerVersion: 'This workout is for a newer version of the app. Close and reopen the app to update it, then try again.',
+    },
+    problem: {
+      future: 'This workout has a date in the future. Check the date on your phone.', saved: 'A workout is already saved for this day. You can change it in Calendar.',
+      nothing: 'Nothing is ticked in this workout.',
+    },
+    from: 'Workout from the widget', replaces: 'You also ticked exercises in Gym Rat. If you save this workout, it replaces them.', easier: 'One set fewer, as you chose in the widget.',
+    saveWorkout: 'Save workout', saved: 'The workout is saved and your next weights are ready. Now update the widget.', undo: 'Undo', undone: 'The workout is taken out again.', stopped: 'Pain before the first set',
+  },
+
   claude: {
     copy: 'Copy for Claude', loading: 'Getting your Garmin sessions…', copied: 'Copied. Paste it into Claude.',
     refused: 'This phone did not allow copying. Select the text and copy it yourself.',

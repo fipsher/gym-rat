@@ -36,7 +36,7 @@ p { margin: 4px 0; }
 .tip.dance { background: var(--dance); color: #fff; font-size: 22px; font-weight: 700; text-align: center; padding: 28px 12px; }
 .warm-list { margin: 8px 0 0; padding-left: 22px; }
 .warm-list li { padding: 4px 0; }
-.tip .two { margin-top: 8px; }
+.tip .two, .box > p + .two { margin-top: 8px; }
 .ok { background: var(--ink); color: var(--bg); }
 .error, .save-error { background: var(--err-bg); color: var(--err); }
 .save-error, .update { margin: calc(8px + env(safe-area-inset-top)) 14px 0; }
