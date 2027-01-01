@@ -8,6 +8,8 @@
 - src/core/widget.ts makes the plan and checks the result. It and these files
   must agree on both forms, the weight steps (dose.ts) and the recovery rule
   (garmin.ts). Tests compare them.
+- iOS keeps an old drawing on the Home Screen, so each action id names the screen it
+  was drawn on (`actionId`), and a tap on another screen only draws again.
 - A tap runs the whole script, and two runs can overlap. Save at once on a tap and
   never ask Garmin there. Garmin blocks a key that asks for many tokens.
 - Keep the Garmin key and token in the Keychain. They must not reach the state

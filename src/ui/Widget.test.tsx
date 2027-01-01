@@ -40,7 +40,7 @@ test('sends the plan, takes the workout back, and undo removes it again', async 
 
   await navigator.clipboard.writeText(firstDone(plan))
   await user.click(screen.getByRole('button', { name: 'Paste workout' }))
-  const preview = within(screen.getByRole('region', { name: 'Workout from the widget' }))
+  const preview = within(await screen.findByRole('region', { name: 'Workout from the widget' }))
   expect(preview.getByText('Bench press')).toBeTruthy()
   expect(preview.getByText(/^\d × 6 reps, [\d.]+ kg$/)).toBeTruthy()
   expect(stored()).toEqual(before)
@@ -57,9 +57,9 @@ test('a second paste of the same workout is refused', async () => {
   await user.click(screen.getByRole('button', { name: 'Update widget' }))
   await navigator.clipboard.writeText(firstDone(JSON.parse(await clipboard())))
   await user.click(screen.getByRole('button', { name: 'Paste workout' }))
-  await user.click(screen.getByRole('button', { name: 'Save workout' }))
+  await user.click(await screen.findByRole('button', { name: 'Save workout' }))
   await user.click(screen.getByRole('button', { name: 'Paste workout' }))
-  expect(screen.getByRole('alert').textContent).toMatch(/already saved/)
+  expect((await screen.findByRole('alert')).textContent).toMatch(/already saved/)
   expect(screen.queryByRole('button', { name: 'Save workout' })).toBeNull()
 })
 
@@ -69,7 +69,7 @@ test('a phone that does not let the app read gets a field; wrong text is explain
   await user.click(screen.getByRole('button', { name: 'Paste workout' }))
   await user.type(screen.getByRole('textbox', { name: 'Workout from the widget' }), 'milk')
   await user.click(screen.getByRole('button', { name: 'Show the workout' }))
-  expect(screen.getByRole('alert').textContent).toMatch(/no workout here/)
+  expect((await screen.findByRole('alert')).textContent).toMatch(/no workout here/)
 })
 
 test('Today has the buttons only for someone who uses the widget, and a reset forgets that', async () => {
@@ -91,7 +91,7 @@ test('warns when ticks in the app would be replaced', async () => {
   await user.click(screen.getAllByRole('button', { name: /^Mark .+ as done$/ })[1])
   await navigator.clipboard.writeText(copied)
   await user.click(screen.getByRole('button', { name: 'Paste workout' }))
-  expect(screen.getByText(/it replaces them/)).toBeTruthy()
+  expect(await screen.findByText(/it replaces them/)).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(stored().draft).not.toBeNull()
 })
@@ -117,5 +117,5 @@ test('in Ukrainian', async () => {
   expect(plan).toMatchObject({ language: 'uk', exercises: { 'bench-press': { name: 'Жим штанги лежачи' } } })
   await navigator.clipboard.writeText(firstDone(plan))
   await user.click(screen.getByRole('button', { name: 'Вставити тренування' }))
-  expect(screen.getByRole('region', { name: 'Тренування з віджета' }).textContent).toMatch(/Жим штанги лежачи.* кг.*Добре/)
+  expect((await screen.findByRole('region', { name: 'Тренування з віджета' })).textContent).toMatch(/Жим штанги лежачи.* кг.*Добре/)
 })

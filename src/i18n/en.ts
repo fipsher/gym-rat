@@ -285,7 +285,7 @@ export const en = {
       newerVersion: 'This workout is for a newer version of the app. Close and reopen the app to update it, then try again.',
     },
     problem: {
-      future: 'This workout has a date in the future. Check the date on your phone.', saved: 'A workout is already saved for this day. You can change it in Calendar.',
+      future: 'This workout has a date in the future. Check the date on your phone.', saved: 'This workout is already saved for this day. You can change it in Calendar.',
       nothing: 'Nothing is ticked in this workout.',
     },
     from: 'Workout from the widget', replaces: 'You also ticked exercises in Gym Rat. If you save this workout, it replaces them.', easier: 'One set fewer, as you chose in the widget.',

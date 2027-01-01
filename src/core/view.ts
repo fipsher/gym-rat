@@ -100,7 +100,7 @@ function itemAt(d: Data, draft: Draft, index: number, place: PlanItem, ex: Exerc
   // Easier does not stack with the lighter day: one set off at most.
   const cut = ex.tags.some(t => lighter.includes(t)) || draft.easier ? 1 : 0
   const normal = setsFor(p, place, ex)
-  const prescribed = Math.max(1, (starting || restart ? Math.min(2, normal) : normal) - cut)
+  const prescribed = edit.asked ?? Math.max(1, (starting || restart ? Math.min(2, normal) : normal) - cut)
   const work: WorkSet[] = edit.work ?? Array.from({ length: prescribed }, () => ({
     amount: Math.max(1, Math.round(reps || (isLoaded(ex) ? CARRY_SECONDS : value))), done: edit.done,
   }))

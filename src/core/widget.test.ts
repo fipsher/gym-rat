@@ -120,3 +120,43 @@ test('reads only what the widget can have written', () => {
     change(r => { delete r.items[0].sets[0].weight }), change(r => { r.items[1] = r.items[0] }), change(r => { r.items[0].feedback = 'great' as never }),
   ]) expect(bad).toEqual({ ok: false, reason: 'invalid' })
 })
+
+test('the sets the widget asked for count, also on another day', () => {
+  const d = setEasier(data(), true)
+  const r = result(d, 9, { date: addDays(D, 1), easier: true })
+  const after = saved(importResult(d, r, addDays(D, 1))).data
+  expect(after.sessions.at(-1)!.entries.some(e => e.goal?.missed)).toBe(false)
+  const half = result(data(), 1)
+  half.items[0].sets[0].done = false
+  expect(saved(importResult(data(), half, D)).data.sessions.at(-1)!.entries[0].goal?.missed).toBe(true)
+})
+
+test('a second workout of a day is saved as well, today or later', () => {
+  const d = data()
+  const one = saved(importResult(d, result(d), D)).data
+  const two = result(one)
+  for (const today of [D, addDays(D, 1)]) {
+    const after = saved(importResult(one, two, today)).data
+    expect(after.sessions.map(s => [s.date, s.day])).toEqual([[D, d.plan!.days[0].theme], [D, d.plan!.days[1].theme]])
+    expect(Object.keys(after.targets).some(k => k.startsWith(two.items[0].id))).toBe(true)
+    expect(importResult(after, two, today)).toEqual({ problem: 'saved' })
+  }
+})
+
+test('pain before the first set changes the plan on a later day too', () => {
+  const d = data()
+  const r = result(d, 0)
+  r.items[0].feedback = 'pain'
+  const after = saved(importResult(d, r, addDays(D, 1))).data
+  expect(after.sessions).toHaveLength(0)
+  expect(after.draft).toBeNull()
+  expect(planned(after, 0)).not.toContain(r.items[0].id)
+})
+
+test('the other workouts follow the one in progress', () => {
+  const d = tick(data({ sessions: [{ date: addDays(D, -1), day: data().plan!.days[0].theme, entries: [{ id: 'push-up', sets: 2, reps: 0, value: 12 }] }] }), planned(data(), 1)[0]!)
+  const draft = { ...d.draft!, day: d.plan!.days[0].theme }
+  expect(widgetPlan({ ...d, draft }, D, words).workouts.map(w => w.day)).toEqual(d.plan!.days.map(x => x.theme))
+  const gone = widgetPlan({ ...d, draft: { ...draft, day: 'chest' } }, D, words)
+  expect(gone.workouts.map(w => w.day)).toEqual(['chest', d.plan!.days[1].theme, d.plan!.days[0].theme])
+})

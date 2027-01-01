@@ -16,7 +16,8 @@ class Box {
   /** Every box in it, itself included. */
   all() { return [this, ...this.children.flatMap(c => c.all())] }
   get words() { return this.all().filter(x => x.kind === 'text').map(x => x.text) }
-  get ids() { return this.all().flatMap(x => x.id ?? []) }
+  /** Names of the actions, without the screen they belong to. */
+  get ids() { return this.all().flatMap(x => x.id?.split('|')[1] ?? []) }
 }
 
 /** One phone with Scriptable on it. `garmin` answers a request with { status, body }; `answers` are the taps on the alerts. */
@@ -71,9 +72,23 @@ export function phone({ garmin = () => ({ status: 500, body: '' }), screen = [39
     if (!completed) throw new Error('the script did not finish')
     return widget
   }
-  /** The widget as it is drawn by itself, or after a tap on the control with this id. */
-  me.widget = async (id, widgetFamily = 'large') => run({ runsInWidget: true, widgetFamily }, { widgetAction: id ? { id } : null, queryParameters: {} })
-  me.tap = async (...ids) => { let w; for (const id of ids) w = await me.widget(id); return w }
+  let drawn = null
+  const draw = async (id, widgetFamily) => {
+    const w = await run({ runsInWidget: true, widgetFamily }, { widgetAction: id ? { id } : null, queryParameters: {} })
+    if (widgetFamily === 'large') drawn = w
+    return w
+  }
+  /** The widget as it is drawn by itself. */
+  me.widget = (widgetFamily = 'large') => draw(null, widgetFamily)
+  /** Taps what is drawn now. As on a phone, the script run in the app does not draw it again. */
+  me.tap = async (...ids) => {
+    for (const id of ids) {
+      const control = (drawn ?? await me.widget()).all().find(x => x.id?.endsWith(`|${id}`))
+      if (!control) throw new Error(`no control ${id}`)
+      await draw(control.id, 'large')
+    }
+    return drawn
+  }
   me.app = async (queryParameters = {}) => run({ runsInWidget: false, runsInApp: true }, { widgetAction: null, queryParameters })
   return me
 }

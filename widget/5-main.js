@@ -29,9 +29,9 @@ function readPlan() {
 async function loadPlan() {
   const plan = readPlan()
   if (!plan || plan === 'newer') return say(plan ? t.newer : t.notPlan)
-  const waiting = workouts().findIndex((_, n) => hasResults(n) && !logOf(n).copied)
+  const waiting = workouts().findIndex((_, n) => hasResults(n) && !isSafe(n, plan.saved ?? []))
   if (waiting >= 0 && await ask(t.waiting, [t.copyFirst, t.drop]) === 0) return copyResults(waiting)
-  Object.assign(state, { plan, logs: {}, screen: {} })
+  Object.assign(state, { plan, loaded: Date.now(), logs: {}, screen: {} })
   saveState()
   return say(t.loaded)
 }
@@ -54,8 +54,8 @@ async function setKey() {
   }
   if (!typed) return undefined
   // A new key starts without the old one's token; a key that was just refused still has to wait.
-  const { refused, asked } = savedToken()
-  if (refused && Date.now() - asked < TOKEN_PAUSE && typed === Keychain.get(KEY)) return say(t.keyPause)
+  const { refused, until } = savedToken()
+  if (refused && Date.now() < until && typed === Keychain.get(KEY)) return say(t.keyPause)
   Keychain.set(KEY, typed)
   Keychain.set(TOKEN, '{}')
   state.garmin = {}
@@ -81,7 +81,7 @@ async function runInApp() {
 if (config.runsInWidget) {
   const id = args.widgetAction?.id
   // A tap answers at once: only the refresh button and the timed refresh ask Garmin.
-  if (id && id !== 'refresh') {
+  if (id && !id.endsWith('|refresh')) {
     act(id)
     saveState()
   } else {

@@ -25,17 +25,18 @@ export function pastWorkout(d: Data, date: string, today: string): Data | null {
 }
 
 // Replaying older results against newer training targets would change today's prescription.
-export const historyOnly = (d: Data, date: string) =>
-  d.sessions.some(s => s.date >= date) || (!!d.draft && d.draft.date !== date)
+export const historyOnly = (d: Data, date: string, second = false) =>
+  d.sessions.some(s => (second ? s.date > date : s.date >= date)) || (!!d.draft && d.draft.date !== date)
 
 /** What the saved workout of that day already has. */
 export const loggedOn = (d: Data, date: string): string[] =>
   d.sessions.findLast(s => s.date === date)?.entries.map(e => e.id) ?? []
 
-export function savePastWorkout(d: Data, edited: Data, today: string): Data {
+/** second: a further workout of that day, not more exercises for the saved one. */
+export function savePastWorkout(d: Data, edited: Data, today: string, second = false): Data {
   const date = edited.draft?.date
   if (!date || !isDate(date)) return d
-  const saved = d.sessions.findLast(s => s.date === date)
+  const saved = second ? undefined : d.sessions.findLast(s => s.date === date)
   if (saved ? date > today : date >= today) return d
   const result = finish(edited, date)
   if ('error' in result || result.data.sessions.length === edited.sessions.length) return d
@@ -48,7 +49,7 @@ export function savePastWorkout(d: Data, edited: Data, today: string): Data {
     return { ...d, sessions, undo: null }
   }
   const draft = d.draft?.date === date ? null : d.draft
-  if (historyOnly(d, date)) {
+  if (historyOnly(d, date, second)) {
     const sessions = [...d.sessions, { ...session, entries }].sort((a, b) => a.date.localeCompare(b.date))
     return { ...d, sessions, draft, undo: null }
   }

@@ -47,7 +47,7 @@ function button(box, label, id, { width, height, back = C.chip, color = C.ink, p
   if (icon) symbol(s, icon, 16, color)
   else text(s, label, points, color, 'semi')
   s.addSpacer()
-  if (id) s.setAction(label, { id })
+  if (id) s.setAction(label, { id: actionId(id) })
   return s
 }
 
@@ -66,7 +66,7 @@ function header(w, { left, title, under, color, right, action }) {
     const [a, b] = [box.addStack(), box.addStack()]
     for (const [s, words, points, tint, font] of [[a, title, 17, C.ink, 'bold'], [b, under, 13, color, 'plain']]) { s.addSpacer(); text(s, words, points, tint, font); s.addSpacer() }
   })
-  if (action) middle.setAction(under, { id: action })
+  if (action) middle.setAction(under, { id: actionId(action) })
   if (right) button(top, right[0], right[1], { width: 44, height: 36, icon: right[2], points: 14 })
   else top.addSpacer(44)
 }
@@ -79,7 +79,7 @@ function advice(n, log) {
   if (day !== t.today || begun(log)) return { under: day, color: C.muted }
   if (log.easier) return { under: t.eased, color: C.green, action: 'easier' }
   const poor = poorRecovery()
-  if (poor?.length) return canEase(n) ? { under: t.easier, color: C.amber, action: 'easier' } : { under: poor.map(p => t.poor[p]).join(', '), color: C.amber }
+  if (poor && easierDay(poor)) return canEase(n) ? { under: t.easier, color: C.amber, action: 'easier' } : { under: poor.map(p => t.poor[p]).join(', '), color: C.amber }
   return poor ? { under: `${day} · ${t.ready}`, color: C.green } : { under: day, color: C.muted }
 }
 
@@ -108,7 +108,7 @@ function drawList(w, n) {
     const tick = row(line, 34, height)
     symbol(tick, done ? 'checkmark.circle.fill' : item.sets.some(s => s.done) ? 'circle.lefthalf.filled' : 'circle', 24, done ? C.green : C.ring)
     tick.addSpacer()
-    tick.setAction(`${t.tick}: ${exercise.name}`, { id: `tick:${i}` })
+    tick.setAction(`${t.tick}: ${exercise.name}`, { id: actionId(`tick:${i}`) })
     const name = row(line, W - 34, height, 6)
     // A fixed width leaves room for the numbers; a long name takes two lines.
     const long = exercise.name.length > 20, label = row(name, W - 34 - 23 - 104, height)
@@ -117,7 +117,7 @@ function drawList(w, n) {
     name.addSpacer()
     text(name, doseOf(exercise, item, workout.items[i].sets[0]), 13, item.feedback === 'pain' ? C.amber : C.muted)
     symbol(name, 'chevron.right', 11, C.ring)
-    name.setAction(exercise.name, { id: `open:${i}` })
+    name.setAction(exercise.name, { id: actionId(`open:${i}`) })
   })
   if (paged) button(w, `${t.more} (${page + 1}/${pages})`, `page:${(page + 1) % pages}`, { width: W, height: height - 2, points: 13 })
   w.addSpacer()
@@ -166,7 +166,7 @@ function drawSets(w, item, at) {
     chip.cornerRadius = 12
     chip.backgroundColor = s.done ? C.soft : i === at ? C.card : C.chip
     if (i === at) { chip.borderWidth = 2; chip.borderColor = C.green }
-    chip.setAction(`${t.set} ${i + 1}`, { id: `set:${i}` })
+    chip.setAction(`${t.set} ${i + 1}`, { id: actionId(`set:${i}`) })
   })
 }
 
@@ -231,7 +231,7 @@ async function drawInfo(w, n, i) {
 function summary() {
   const n = dueWorkout(), log = logOf(n), day = dayOf(n)
   const numbers = state.garmin.date === today ? state.garmin.day ?? {} : {}
-  const trained = Object.values(state.logs).some(x => x.date === today && x.items.every(itemDone))
+  const trained = doneToday() || Object.values(state.logs).some(x => x.date === today && (x.copied || x.items.every(itemDone)))
   const poor = poorRecovery()
   const line = { title: workouts()[n].title, under: day === t.today ? t.exercises(log.items.length) : day, numbers }
   if (isOld()) return { ...line, head: t.old, why: '', color: C.amber }
@@ -239,7 +239,8 @@ function summary() {
   if (day !== t.today && day !== t.next) return { ...line, head: t.rest, why: '', color: C.ink }
   const error = !Keychain.contains(KEY) ? t.noKey : numbers.error === 'key' ? t.badKey : t.sync
   if (!poor) return { ...line, head: t.noAdvice, why: error, color: C.ink }
-  return poor.length ? { ...line, head: t.goEasier, why: poor.map(p => t.poor[p]).join(', '), color: C.amber } : { ...line, head: t.go, why: t.fine, color: C.green }
+  const why = poor.map(p => t.poor[p]).join(', ') || t.fine
+  return easierDay(poor) ? { ...line, head: t.goEasier, why, color: C.amber } : { ...line, head: t.go, why, color: C.green }
 }
 
 const hours = min => `${Math.floor(min / 60)}${t.h} ${pad(min % 60)}`

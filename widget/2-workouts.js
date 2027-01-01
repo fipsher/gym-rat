@@ -43,12 +43,15 @@ function dueWorkout() {
 /** The workout on the screen: the chosen one, or else the one that is due. */
 const shownWorkout = () => (workouts()[state.screen.workout] ? state.screen.workout : dueWorkout())
 
+/** Gym Rat had a workout of today when it made the plan. */
+const doneToday = () => (state.plan.saved ?? []).some(([date]) => date === today)
+
 /** Missed days move the workouts on, as in the app: the next open workout belongs to the next gym day. */
 function dayOf(n) {
   const log = logOf(n)
   if (log.copied) return t.copied
   if (log.date) return log.date === today ? t.today : weekday(log.date)
-  const busy = Object.values(state.logs).some(x => x.date === today)
+  const busy = doneToday() || Object.values(state.logs).some(x => x.date === today)
   const days = state.plan.gymDays.filter(d => d >= today && !(busy && d === today))
   const before = workouts().filter((_, i) => i < n && !logOf(i).date).length
   return !days[before] ? t.next : days[before] === today ? t.today : weekday(days[before])
@@ -65,15 +68,17 @@ function stepWeight(w, v, up) {
 const exerciseOf = (n, i) => state.plan.exercises[workouts()[n].items[i].id]
 const canEase = n => !workouts()[n].easier && !begun(logOf(n)) && workouts()[n].items.some(i => !i.cut && i.sets.length > 1)
 
-/** Fewer sets after poor recovery, and back again, while nothing is ticked. */
+/** Fewer sets after poor recovery, and back again, while nothing is ticked. Changed weights and reps stay. */
 function toggleEasier(n, log) {
-  if (!canEase(n)) return
-  const on = !log.easier
-  log.easier = on
-  log.items = freshLog(workouts()[n]).items.map((item, i) => {
-    const { cut, sets } = workouts()[n].items[i]
-    return on && !cut && sets.length > 1 ? { sets: item.sets.slice(0, -1) } : item
+  if (!canEase(n)) return false
+  log.easier = !log.easier
+  log.items.forEach(({ sets }, i) => {
+    const planned = workouts()[n].items[i]
+    if (planned.cut || planned.sets.length < 2) return
+    if (log.easier) sets.pop()
+    else sets.push({ ...sets.at(-1) })
   })
+  return true
 }
 
 function change(item, set, patch) {
@@ -90,6 +95,7 @@ function nextItem(log, i) {
   return open.find(k => k > i) ?? open[0]
 }
 
+/** True when a result changed. */
 function editExercise(name, value, n, log) {
   const { screen } = state
   const item = log.items[screen.item]
@@ -98,8 +104,7 @@ function editExercise(name, value, n, log) {
   const at = Math.min(screen.set ?? 0, item.sets.length - 1)
   const set = item.sets[at]
   const amountStep = exercise.unit === 'seconds' ? 5 : 1
-  if (name === 'set') Object.assign(screen, { set: +value, picked: true })
-  else if (name === 'weight' && exercise.weight) change(item, at, { weight: stepWeight(exercise.weight, set.weight, value === '+') })
+  if (name === 'weight' && exercise.weight) change(item, at, { weight: stepWeight(exercise.weight, set.weight, value === '+') })
   else if (name === 'amount') change(item, at, { amount: Math.min(999, Math.max(1, set.amount + (value === '+' ? amountStep : -amountStep))) })
   else if (name === 'feedback') item.feedback = item.feedback === value ? undefined : value
   else if (name === 'undo') set.done = false
@@ -112,26 +117,42 @@ function editExercise(name, value, n, log) {
   return true
 }
 
-/** One tap on a control: "name" or "name:value". */
-function act(id) {
-  if (!workouts().length) return
+/** What is drawn: which plan, workout, exercise and set. */
+function screenKey() {
+  const { item, set } = state.screen
+  return [state.loaded, shownWorkout(), item, set].join('/')
+}
+const actionId = id => `${screenKey()}|${id}`
+
+/** Taps that only change what is on the screen. */
+function move(name, value, n, log) {
+  const { page, item } = state.screen, all = workouts().length
+  const openItem = i => ({ workout: n, page, ...(log.items[i] && { item: i, set: openSet(log.items[i]) }) })
+  if (name === 'go') state.screen = { workout: (n + (value === '+' ? 1 : all - 1)) % all }
+  else if (name === 'page') state.screen = { workout: n, page: +value }
+  else if (name === 'list') state.screen = { workout: n, page }
+  else if (name === 'open') state.screen = openItem(+value)
+  else if (name === 'next') state.screen = openItem(nextItem(log, item ?? -1))
+  else if (name === 'info') state.screen.info = value === 'on'
+  else if (name === 'set') Object.assign(state.screen, { set: +value, picked: true })
+  else return false
+  return true
+}
+
+/** One tap on a control: the screen it was drawn on, and "name" or "name:value". */
+function act(tapped) {
+  const [drawn, id] = tapped.split('|')
+  // The Home Screen can show an old drawing. A tap there must not change another workout, so it only draws the new one.
+  if (!workouts().length || !id || drawn !== screenKey()) return
   const [name, value] = id.split(':')
-  const n = shownWorkout(), log = logOf(n), all = workouts().length
-  if (name === 'go') { state.screen = { workout: (n + (value === '+' ? 1 : all - 1)) % all }; return }
-  if (name === 'page') { state.screen = { workout: n, page: +value }; return }
-  if (name === 'list') { state.screen = { workout: n, page: state.screen.page }; return }
-  if (name === 'open' && log.items[+value]) { state.screen = { workout: n, page: state.screen.page, item: +value, set: openSet(log.items[+value]) }; return }
-  if (name === 'next') {
-    const item = nextItem(log, state.screen.item ?? -1)
-    state.screen = { workout: n, page: state.screen.page, ...(item !== undefined && { item, set: openSet(log.items[item]) }) }
-    return
-  }
-  if (name === 'info') { state.screen.info = value === 'on'; return }
+  const n = shownWorkout(), log = logOf(n)
+  if (move(name, value, n, log)) return
   if (name === 'tick' && log.items[+value]) {
     const item = log.items[+value], done = !itemDone(item)
     for (const s of item.sets) s.done = done
-  } else if (name === 'easier') toggleEasier(n, log)
-  else if (!editExercise(name, value, n, log)) return
+  } else if (name === 'easier') {
+    if (!toggleEasier(n, log)) return
+  } else if (!editExercise(name, value, n, log)) return
   // A workout counts for the day it was begun, also after midnight.
   if (!begun(log)) delete log.date
   else log.date ??= today
@@ -141,10 +162,15 @@ function act(id) {
 }
 
 const hasResults = n => begun(logOf(n))
+/** Gym Rat has it: the plan lists the workout. Pain before the first set is never listed, so there a copy has to do. */
+function isSafe(n, saved) {
+  const log = logOf(n)
+  return log.copied && (saved.some(([date, day]) => date === log.date && day === workouts()[n].day) || !log.items.some(i => i.sets.some(s => s.done)))
+}
 function resultText(n) {
-  const log = logOf(n), { day, items } = workouts()[n]
+  const log = logOf(n), { day, items, easier } = workouts()[n]
   return JSON.stringify({
-    gymRatResult: 1, date: log.date, day, ...(log.easier && { easier: true }),
+    gymRatResult: 1, date: log.date, day, ...((log.easier || easier) && { easier: true }),
     items: log.items.map(({ sets, feedback }, i) => ({ id: items[i].id, sets, feedback })),
   })
 }

@@ -14,16 +14,22 @@ function savedToken() {
 async function garminToken(renew) {
   const old = savedToken()
   if (!renew && old.value && Date.now() - old.at < TOKEN_LIFE) return old.value
-  if (old.asked && Date.now() - old.asked < TOKEN_PAUSE) throw new Error(old.refused ? 'key' : 'net')
+  if (Date.now() < old.until) throw new Error(old.refused ? 'key' : 'net')
   // Written first, so a widget that iOS stops halfway also waits.
-  Keychain.set(TOKEN, JSON.stringify({ asked: Date.now() }))
-  const { status, body } = await send(TOKEN_PATH, `ApiKey ${Keychain.get(KEY)}`, 'POST')
+  const pause = (length, more) => Keychain.set(TOKEN, JSON.stringify({ until: Date.now() + length, ...more }))
+  pause(TOKEN_PAUSE)
+  let answer
+  try { answer = await send(TOKEN_PATH, `ApiKey ${Keychain.get(KEY)}`, 'POST') } catch {
+    pause(OFFLINE_PAUSE)
+    throw new Error('net')
+  }
+  const { status, body } = answer
   const refused = status === 401 || status === 403
   if (refused || status !== 200 || !body) {
-    Keychain.set(TOKEN, JSON.stringify({ asked: Date.now(), refused }))
+    pause(TOKEN_PAUSE, { refused })
     throw new Error(refused ? 'key' : 'net')
   }
-  Keychain.set(TOKEN, JSON.stringify({ asked: Date.now(), at: Date.now(), value: body }))
+  pause(TOKEN_PAUSE, { at: Date.now(), value: body })
   return body
 }
 
@@ -60,10 +66,11 @@ async function refreshGarmin(wait = 30 * MINUTE) {
   state.garmin = { date: today, at: Date.now(), day: fresh }
 }
 
-/** The app's own rule: two poor measures of three. null while a number is missing. */
+/** The poor measures; null while a number is missing. */
 function poorRecovery() {
   const day = state.garmin.date === today ? state.garmin.day : undefined
   if (day?.sleepMin === undefined || day.hrv === undefined || day.hrvLow === undefined || day.battery === undefined) return null
-  const poor = [...(day.sleepMin < 360 ? ['sleep'] : []), ...(day.hrv < day.hrvLow ? ['hrv'] : []), ...(day.battery < 40 ? ['battery'] : [])]
-  return poor.length >= 2 ? poor : []
+  return [...(day.sleepMin < 360 ? ['sleep'] : []), ...(day.hrv < day.hrvLow ? ['hrv'] : []), ...(day.battery < 40 ? ['battery'] : [])]
 }
+/** The app's own rule: two poor measures of three. */
+const easierDay = poor => poor.length >= 2

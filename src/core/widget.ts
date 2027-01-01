@@ -4,7 +4,7 @@ import { exercise, feedback, isObject, list, maybe, oneOf, shape } from './check
 import { addDays, isDate } from './dates'
 import { THEMES } from './days'
 import { isHelp, isLoaded, leastWeight } from './dose'
-import { anyDone, draftOn, newDraft, shownItems } from './draft'
+import { anyDone, draftOn, dropUnticked, newDraft, shownItems } from './draft'
 import { extraPlace } from './extra'
 import { pastWorkout, savePastWorkout } from './past'
 import { activitiesOn, doneOn, nextDay } from './schedule'
@@ -29,9 +29,10 @@ export interface WidgetExercise {
   name: string; muscles: string; tips: readonly string[]; unit: 'reps' | 'seconds'
   /** step 0: 1 kg up to 10 kg, then 2 kg. hold: what the number means. */ weight?: { step: number; least: number; hold: 'bar' | 'each' | 'help' }
 }
-/** What widget/gym-rat.js reads. Change them together. */
+/** What the script in widget/ reads. Change them together. */
 export interface WidgetPlan {
   gymRatPlan: 1; made: string; language: 'en' | 'uk'
+  /** Date and day of the newest saved workouts, so the widget knows what it may forget. */ saved: [string, string][]
   /** Upcoming gym days; empty when none are fixed. */ gymDays: string[]; workouts: WidgetWorkout[]; exercises: Record<string, WidgetExercise>
 }
 interface Words { title(v: View): string; exercise(ex: Exercise): { name: string; muscles: string; tips: readonly string[] } }
@@ -71,15 +72,18 @@ export function widgetPlan(d: Data, today: string, words: Words): WidgetPlan {
   const gymDays = Array.from({ length: WIDGET_DAYS }, (_, i) => addDays(today, i))
     .filter(x => activitiesOn(d, x).includes('gym') && !(x === today && done))
   const { days } = d.plan!
-  const first = nextDay(d)
-  const views = days.map((_, i) => {
+  // The workout in progress comes first, with today's swaps and added exercises. Its day may have left the plan since.
+  const draft = draftOn(d, today)
+  const at = draft ? days.findIndex(x => x.theme === draft.day) : nextDay(d)
+  const gone = at < 0
+  const first = gone ? nextDay(d) + days.length - 1 : at
+  const views = Array.from({ length: days.length + (gone ? 1 : 0) }, (_, i) => {
     const on = gymDays[i] ?? gymDays.at(-1) ?? today
-    // The next workout may hold today's swaps and added exercises.
-    return !i && draftOn(d, today) ? todaysWorkout(d, today) : previewWorkout(d, (first + i) % days.length, on, today)
+    return !i && draft ? todaysWorkout(d, today) : previewWorkout(d, (first + i) % days.length, on, today)
   })
   const used = new Map(views.flatMap(v => v.items).map(i => [i.ex.id, i.ex]))
   return {
-    gymRatPlan: 1, made: today, language: d.language, gymDays,
+    gymRatPlan: 1, made: today, language: d.language, gymDays, saved: d.sessions.slice(-30).map(s => [s.date, s.day]),
     workouts: views.map(v => ({ day: v.day, title: words.title(v), ...(v.easier && { easier: true as const }), items: v.items.map(i => itemFor(d, v, i)) })),
     exercises: Object.fromEntries([...used].map(([id, ex]) => [id, exerciseFor(ex, words)])),
   }
@@ -134,7 +138,7 @@ function fill(d: Data, draft: Draft, result: WidgetResult): Draft {
     let index = shownItems({ ...draft, workout }).findIndex(x => x.id === id)
     // The plan changed since, or it was added to that workout by hand.
     if (index < 0) index = workout.push(extraPlace(d, id)) - 1
-    const item: DraftItem = { ...items[index], work: sets, done: sets.every(s => s.done), ...(said && { feedback: said }) }
+    const item: DraftItem = { ...items[index], work: sets, asked: sets.length, done: sets.every(s => s.done), ...(said && { feedback: said }) }
     items[index] = item
   }
   return { ...draft, workout, items, ...(result.easier && { easier: true as const }) }
@@ -146,15 +150,23 @@ export type Import = { problem: 'future' | 'saved' | 'nothing' } | { data: Data;
 export function importResult(d: Data, result: WidgetResult, today: string): Import {
   const { date } = result
   if (date > today) return { problem: 'future' }
-  if (doneOn(d, date)) return { problem: 'saved' }
+  if (d.sessions.some(s => s.date === date && s.day === result.day)) return { problem: 'saved' }
   if (!reported(result).length) return { problem: 'nothing' }
   if (date === today) {
     const done = finish({ ...d, draft: fill(d, baseFor(d, result), result) }, today)
     return 'error' in done ? { problem: 'nothing' } : { data: undoable(d, done.data), replaces: anyDone(draftOn(d, today)) }
   }
-  const prior = pastWorkout(d, date, today)!
-  const data = savePastWorkout(d, { ...prior, draft: fill(d, baseFor({ ...d, sessions: prior.sessions }, result), result) }, today)
-  return data === d ? { problem: 'nothing' } : { data, replaces: d.draft?.date === date && anyDone(d.draft) }
+  const replaces = d.draft?.date === date && anyDone(d.draft)
+  if (!result.items.some(i => i.sets.some(s => s.done))) {
+    // Stopped before the first set: there is nothing to log for that day, but the pain changes the plan from now on.
+    const done = finish({ ...d, draft: fill(d, baseFor(d, result), result) }, today)
+    if ('error' in done) return { problem: 'nothing' }
+    return { data: dropUnticked({ ...done.data, draft: d.draft?.date === date ? null : d.draft }), replaces }
+  }
+  const second = doneOn(d, date)
+  const prior = second ? { ...d, undo: null } : pastWorkout(d, date, today)!
+  const data = savePastWorkout(d, { ...prior, draft: fill(d, baseFor({ ...d, sessions: prior.sessions }, result), result) }, today, second)
+  return data === d ? { problem: 'nothing' } : { data, replaces }
 }
 
 /** Undo brings back what the app had, not the widget's ticks. */

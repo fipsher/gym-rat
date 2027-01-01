@@ -25,6 +25,7 @@ async function loaded(d = data(), options = {}) {
 const result = async (p, workout = 0) => {
   await p.app({ do: 'copy', workout: String(workout) })
   const parsed = parseResult(p.clipboard)
+  await p.widget()
   if (!parsed.ok) throw new Error(parsed.reason)
   return parsed.result
 }
@@ -47,7 +48,6 @@ test('without a plan it says what to do, and a wrong clipboard changes nothing',
   p.clipboard = 'shopping list'
   await p.app({ do: 'plan' })
   expect(p.alerts.at(-1)).toContain('no Gym Rat plan')
-  expect((await p.tap('tick:0')).words).toContain('No plan yet')
   p.language = 'uk'
   expect((await p.widget()).words).toContain('Плану ще немає')
 })
@@ -63,7 +63,7 @@ test('a whole workout goes from the app to the widget and back', async () => {
   expect(w.words).not.toContain('Copy results')
 
   const [id] = [plan.items[0].id], planned = plan.items[0].sets[0][1]
-  await p.tap('tick:1', 'open:0', 'weight:+', 'done', 'amount:-', 'done', 'done', 'feedback:hard')
+  await p.tap('tick:1', 'open:0', 'weight:+', 'done', 'amount:-', 'done', 'feedback:hard')
   expect((await p.widget()).words).toContain('Next exercise') // all sets done: it waits for the feedback
   expect((await p.tap('next')).words).toContain(plan.items[2].id)
   expect((await p.tap('list')).words).toContain(`2 of ${plan.items.length} done`)
@@ -160,7 +160,8 @@ test('a new plan does not silently drop results that were not copied', async () 
   await p.app({ do: 'plan' })
   expect(parseResult(p.clipboard).ok).toBe(true)
   p.clipboard = plan
-  await p.app({ do: 'plan' }) // copied now, so it does not ask again
+  p.answers = [1]
+  await p.app({ do: 'plan' })
   expect((await p.widget()).words.some(x => x.startsWith('0 of'))).toBe(true)
 })
 
@@ -201,7 +202,7 @@ test('judges recovery as the app does', async () => {
     p.keychain.set(KEY, 'secret')
     const poor = poorRecovery({ sleepMin, hrv, hrvLow: 50, battery }).length > 0
     expect((await p.widget()).ids.includes('easier'), `${sleepMin} ${hrv} ${battery}`).toBe(poor)
-    expect((await p.widget(null, 'medium')).words).toContain(poor ? 'Go easier today' : 'Ready to train')
+    expect((await p.widget('medium')).words).toContain(poor ? 'Go easier today' : 'Ready to train')
   }
 })
 
@@ -233,7 +234,7 @@ test('a refused key is not tried again for an hour, and the workout works withou
   p.keychain.set(KEY, 'wrong')
   for (const minute of [0, 31, 45]) { vi.setSystemTime(new Date(2026, 11, 3, 12, minute)); await p.widget() }
   expect(p.requests).toHaveLength(1)
-  expect((await p.widget(null, 'medium')).words).toContain('Garmin refused the key')
+  expect((await p.widget('medium')).words).toContain('Garmin refused the key')
   expect((await p.tap('tick:0')).words.some(x => x.startsWith('1 of'))).toBe(true)
   vi.setSystemTime(new Date(2026, 11, 3, 13, 20))
   await p.widget()
@@ -255,7 +256,7 @@ test('every screen draws in both languages, in every size and on a small phone',
   for (const language of ['en', 'uk']) for (const screen of [[390, 844], [375, 667]]) {
     const p = await loaded(data({ language }), { screen, garmin: garmin() })
     p.keychain.set(KEY, 'secret')
-    for (const family of ['small', 'medium', 'large', 'accessoryRectangular', 'accessoryCircular', 'accessoryInline']) await p.widget(null, family)
+    for (const family of ['small', 'medium', 'large', 'accessoryRectangular', 'accessoryCircular', 'accessoryInline']) await p.widget(family)
     const screens = [await p.tap('open:0'), await p.tap('info:on'), await p.tap('info:off'), await p.tap('list'), await p.tap('tick:0')]
     for (const w of screens) expect(w.words.join()).not.toMatch(/undefined|NaN|\[object/)
     expect(screens[1].all().some(x => x.kind === 'image' && x.image.url)).toBe(true)
@@ -271,4 +272,52 @@ test('a long workout gets pages', async () => {
   const one = await p.widget(), two = await p.tap('page:1')
   const ticks = x => x.ids.filter(i => i.startsWith('tick:'))
   expect(ticks(one).concat(ticks(two))).toEqual(w.items.map((_, i) => `tick:${i}`))
+})
+
+test('a tap on an old drawing changes nothing', async () => {
+  const p = await loaded()
+  await p.tap('tick:0')
+  await p.app({ do: 'copy', workout: '0' })
+  expect((await p.tap('tick:3')).words.some(x => x.startsWith('0 of'))).toBe(true) // it draws the workout that is due now
+  await p.app({ do: 'copy', workout: '1' })
+  expect(p.alerts.at(-1)).toContain('Nothing is ticked')
+})
+
+test('asks before it forgets a copied workout that Gym Rat has not saved', async () => {
+  const d = data()
+  const p = await loaded(d)
+  await p.tap('tick:0')
+  const r = await result(p)
+  const load = async from => { p.clipboard = JSON.stringify(widgetPlan(from, D, words)); p.answers = [1]; const before = p.alerts.length; await p.app({ do: 'plan' }); return p.alerts.length - before }
+  const q = new Map(p.files)
+  expect(await load(d)).toBe(2)
+  q.forEach((v, k) => p.files.set(k, v))
+  expect(await load(importResult(d, r, D).data)).toBe(1)
+  expect((await p.widget('medium')).words).toContain('Done for today')
+})
+
+test('fewer sets keep a changed weight, and looking at a set changes no result', async () => {
+  const p = await loaded(data(), { garmin: garmin() })
+  p.keychain.set(KEY, 'secret')
+  await p.widget()
+  const before = first(data()).items[0].sets
+  await p.tap('open:0', 'weight:-', 'list', 'easier', 'easier', 'tick:0')
+  const r = await result(p)
+  expect(r.items[0].sets).toHaveLength(before.length)
+  expect(r.items[0].sets.every(s => s.weight < before[0][1])).toBe(true)
+  expect((await p.tap('go:-', 'open:0', 'set:1', 'list')).words).toContain('Copied')
+})
+
+test('one poor measure is named, and a lost connection pauses for minutes only', async () => {
+  let online = false
+  const answer = garmin({ lastNightAvg: 60 })
+  const p = await loaded(data(), { garmin: r => { if (!online) throw new Error('offline'); return answer(r) } })
+  p.keychain.set(KEY, 'secret')
+  await p.widget()
+  online = true
+  vi.setSystemTime(new Date(2026, 11, 3, 12, 6))
+  await p.tap('refresh')
+  const { words: seen } = await p.widget('medium')
+  expect(seen).toContain('Ready to train')
+  expect(seen).toContain('Short sleep')
 })

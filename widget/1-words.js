@@ -9,6 +9,8 @@ const MINUTE = 60_000
 /** Garmin blocks a key that asks for tokens too often. One lasts 24 hours. */
 const TOKEN_LIFE = 23 * 60 * MINUTE
 const TOKEN_PAUSE = 60 * MINUTE
+/** Without a connection the question did not reach Garmin. */
+const OFFLINE_PAUSE = 5 * MINUTE
 const FEEDBACK = ['easy', 'good', 'hard', 'failed', 'pain']
 
 const WORDS = {
@@ -26,7 +28,7 @@ const WORDS = {
     menu: 'Load the plan that you copied in Gym Rat, or add your Garmin key.', load: 'Load the plan', key: 'Garmin key', show: 'Show the widget', close: 'Close', ok: 'OK', save: 'Save', removeKey: 'Remove the key',
     loaded: 'The plan is loaded. The widget shows it after a tap on its refresh button.', notPlan: 'There is no Gym Rat plan to paste. In Gym Rat, tap Update widget first.', newer: 'This plan needs a newer script. Copy the script from Gym Rat again.',
     keyText: 'Paste your Garmin Personal API key. It stays on this phone and goes only to Garmin.', keySaved: 'Garmin accepts the key.', keyKept: 'Garmin did not answer. The key is saved and the widget tries again later.', keyPause: 'Wait an hour before you try another key. Garmin blocks keys that are checked too often.',
-    results: 'Copied. Open Gym Rat and tap Paste workout.', nothing: 'Nothing is ticked in this workout yet.', waiting: 'The widget has results that you did not copy.', copyFirst: 'Copy the results', drop: 'Delete them and load the plan',
+    results: 'Copied. Open Gym Rat and tap Paste workout.', nothing: 'Nothing is ticked in this workout yet.', waiting: 'The widget has results that Gym Rat has not saved.', copyFirst: 'Copy the results', drop: 'Delete them and load the plan',
   },
   uk: {
     days: ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'],
@@ -42,6 +44,6 @@ const WORDS = {
     menu: 'Завантажте план, скопійований у Gym Rat, або додайте ключ Garmin.', load: 'Завантажити план', key: 'Ключ Garmin', show: 'Показати віджет', close: 'Закрити', ok: 'Гаразд', save: 'Зберегти', removeKey: 'Видалити ключ',
     loaded: 'План завантажено. Віджет покаже його, коли натиснете на ньому кнопку оновлення.', notPlan: 'Немає плану Gym Rat для вставлення. Спершу натисніть «Оновити віджет» у Gym Rat.', newer: 'Для цього плану потрібен новіший скрипт. Скопіюйте скрипт із Gym Rat ще раз.',
     keyText: 'Вставте ключ Garmin Personal API. Він зберігається на цьому телефоні й надсилається лише в Garmin.', keySaved: 'Garmin приймає ключ.', keyKept: 'Garmin не відповів. Ключ збережено, віджет спробує ще раз пізніше.', keyPause: 'Зачекайте годину, перш ніж пробувати інший ключ. Garmin блокує ключі за надто часті перевірки.',
-    results: 'Скопійовано. Відкрийте Gym Rat і натисніть «Вставити тренування».', nothing: 'У цьому тренуванні ще нічого не позначено.', waiting: 'У віджеті є результати, які ви не скопіювали.', copyFirst: 'Скопіювати результати', drop: 'Видалити їх і завантажити план',
+    results: 'Скопійовано. Відкрийте Gym Rat і натисніть «Вставити тренування».', nothing: 'У цьому тренуванні ще нічого не позначено.', waiting: 'У віджеті є результати, яких ще немає в Gym Rat.', copyFirst: 'Скопіювати результати', drop: 'Видалити їх і завантажити план',
   },
 }
