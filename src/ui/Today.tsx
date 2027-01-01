@@ -21,6 +21,7 @@ import { EasierOffer, GetTraining } from './Garmin'
 import { PastEditor } from './PastEditor'
 import { NewRecords } from './Records'
 import { Swap } from './Swap'
+import { WidgetButtons } from './Widget'
 
 export function Today() {
   const { t, ex, dayName, date: format } = useT()
@@ -82,6 +83,7 @@ export function Today() {
       {data.sessions.at(-1)?.date === date && <NewRecords sessions={data.sessions} />}
       {data.sessions.at(-1)?.date === date && <GetTraining index={data.sessions.length - 1} summaryLine />}
       {data.sessions.at(-1)?.date === date && <LightSwitch index={data.sessions.length - 1} />}
+      <WidgetButtons />
       <Notices />
       <h2>{t.today.nextUp}: {dayName(next.day, next.grip)}</h2>
       {next.easier && <p className="tip">{t.claude.easierNext}</p>}
@@ -110,6 +112,7 @@ export function Today() {
         <DaySummary items={next.items} />
         <UpcomingList items={next.items} />
       </>}
+      <WidgetButtons />
       <button type="button" className="quiet" onClick={() => setAgain(true)}>{t.today.startNext}</button>
     </main>
   }
@@ -146,6 +149,7 @@ export function Today() {
     {message && <p className="error" role="alert">{message}</p>}
     <button type="button" className="main" onClick={() => end(date)}>{t.today.finish}</button>
     {data.undo && !draft && <button type="button" className="quiet" onClick={() => update(undoFinish)}>{t.today.undoLast}</button>}
+    <WidgetButtons />
   </main>
 }
 

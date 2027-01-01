@@ -13,6 +13,10 @@
   },
   "overrides": [
     {
+      "files": ["widget/[1-9]-*.js"],
+      "rules": { "no-unused-vars": ["error", { "vars": "local", "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }] }
+    },
+    {
       "files": ["**/*.test.{ts,tsx,js}", "e2e/**"],
       "rules": { "react/rules-of-hooks": "off", "react/globals": "off" }
     },

@@ -84,7 +84,8 @@ export interface Entry {
   id: string; sets: number; reps: number; value: number; feedback?: Feedback
   /** Bottom of the rep range, which the key and Progress lines use; missing means reps. */ low?: number }
 export interface Session { date: string; day: DayName; entries: Entry[]; garmin?: Recording; /** An easy workout by choice: charts, records and targets leave it out. */ light?: true }
-export interface DraftItem { warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string; /** Marked with Pain, then swapped away in this workout. */ hurt?: string[] }
+/** asked: sets a workout from the widget asked for; only while it is imported. */
+export interface DraftItem { asked?: number; warmPlan?: WarmSet[]; work?: WorkSet[]; warmWeights?: number[]; done: boolean; value?: number; feedback?: Feedback; swap?: string; /** Marked with Pain, then swapped away in this workout. */ hurt?: string[] }
 /** workout and profile are copies, so a change of goals halfway does not touch what is already ticked. */
 export interface Draft {
   /** Day it was begun. */ date: string

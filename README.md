@@ -36,6 +36,10 @@ Every push to `main` runs the tests, builds, and publishes to GitHub Pages: http
 
 The Worker in `worker/` passes Garmin requests through and stores nothing. The owner deploys it with `npx wrangler deploy`; its address is `PROXY` in `src/garmin.tsx`. The owner's Garmin Personal API key stays on the phone; it goes through the Worker to Garmin only to get a token, is stored nowhere else, and is not in backups.
 
+## iPhone widget
+
+Me → Widget explains the setup. The widget is a script for the free [Scriptable](https://scriptable.app) app, in `widget/`. The app copies the plan to the clipboard and opens Scriptable, which loads it. After a workout, Copy results in the widget and Paste workout in Gym Rat bring the sets, weights and feedback back. Nothing goes through a server. The optional Garmin key is typed into the script, stays in the phone's keychain and goes straight to Garmin.
+
 ## Licences
 
 - Exercise animations: made with MakeHuman models, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). See `public/demo/LICENSE.txt`.
